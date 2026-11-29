@@ -309,8 +309,9 @@ export function PhotoStitcherApp() {
 
     const params = new URLSearchParams(window.location.search);
     const fromParam = params.get('from');
+    const isShared = params.get('shared') === '1' || fromParam === 'share';
 
-    if (fromParam === 'share') {
+    if (isShared) {
       void (async () => {
         try {
           const sharedFiles = await consumeSharedFiles();

@@ -30,12 +30,26 @@ export function TopBar({
   onExport,
 }: TopBarProps) {
   return (
-    <header className="shrink-0 h-13 px-3.5 bg-white/75 backdrop-blur-md border-b border-rose-100/80 shadow-xs shadow-rose-200/20 flex items-center justify-between gap-2 z-20">
-      <div className="flex items-center gap-1.5">
-        {hasPhotos ? (
-          <>
-            <label className="relative inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-medium text-slate-700 bg-rose-50/90 border border-rose-100 hover:bg-rose-100/80 active:scale-95 transition cursor-pointer">
-              <IconRefresh className="w-3.5 h-3.5 text-rose-500" />
+    <header className="shrink-0 h-14 px-3 bg-white/75 backdrop-blur-md border-b border-rose-100/80 shadow-xs shadow-rose-200/20 flex items-center justify-between gap-2 z-20">
+      {!hasPhotos ? (
+        <>
+          <span className="text-base font-bold tracking-tight bg-gradient-to-r from-orange-500 via-rose-500 to-violet-600 bg-clip-text text-transparent whitespace-nowrap">
+            小蔡の拼貼空間
+          </span>
+
+          <button
+            type="button"
+            onClick={onOpenShortcutModal}
+            className="h-9 px-3.5 rounded-full inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-rose-600 bg-rose-50/90 border border-rose-100 hover:bg-rose-100/80 active:scale-95 transition whitespace-nowrap shrink-0"
+          >
+            <span>⚡ 捷徑 / 教學</span>
+          </button>
+        </>
+      ) : (
+        <>
+          <div className="flex items-center gap-1.5 min-w-0">
+            <label className="relative h-9 px-3 rounded-full inline-flex items-center justify-center gap-1.5 text-xs font-medium text-slate-700 bg-rose-50/90 border border-rose-100 hover:bg-rose-100/80 active:scale-95 transition cursor-pointer whitespace-nowrap shrink-0">
+              <IconRefresh className="w-3.5 h-3.5 text-rose-500 shrink-0" />
               <span>重選</span>
               <input
                 type="file"
@@ -51,9 +65,10 @@ export function TopBar({
                 }}
               />
             </label>
-            <label className="relative inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-medium text-slate-700 bg-violet-50/90 border border-violet-100 hover:bg-violet-100/80 active:scale-95 transition cursor-pointer">
-              <IconImagePlus className="w-3.5 h-3.5 text-violet-500" />
-              <span>新增圖片</span>
+
+            <label className="relative h-9 px-3 rounded-full inline-flex items-center justify-center gap-1 text-xs font-medium text-slate-700 bg-violet-50/90 border border-violet-100 hover:bg-violet-100/80 active:scale-95 transition cursor-pointer whitespace-nowrap shrink-0">
+              <IconImagePlus className="w-3.5 h-3.5 text-violet-500 shrink-0" />
+              <span>+ 新增</span>
               <input
                 type="file"
                 accept="image/*"
@@ -68,73 +83,58 @@ export function TopBar({
                 }}
               />
             </label>
-            <span className="hidden sm:inline-block ml-1 text-xs text-slate-400">
+
+            <span className="hidden sm:inline-block ml-1 text-xs text-slate-400 whitespace-nowrap">
               {photoCount} 張
             </span>
-          </>
-        ) : (
-          <div className="flex items-center gap-2">
-            <span className="text-base font-bold tracking-tight bg-gradient-to-r from-orange-500 via-rose-500 to-violet-600 bg-clip-text text-transparent">
-              小蔡の拼貼空間
-            </span>
           </div>
-        )}
-      </div>
 
-      <div className="flex items-center gap-1.5">
-        <button
-          type="button"
-          onClick={onOpenShortcutModal}
-          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] font-medium text-rose-600 bg-rose-50/90 border border-rose-100 hover:bg-rose-100/80 active:scale-95 transition"
-        >
-          <span>捷徑 / 教學</span>
-        </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <div className="h-9 p-1 rounded-full inline-flex items-center bg-rose-50/80 border border-rose-100/80">
+              <button
+                type="button"
+                onClick={() => onChangeExportFormat('jpeg')}
+                className={`h-7 px-2.5 rounded-full text-xs font-medium transition whitespace-nowrap ${
+                  exportFormat === 'jpeg'
+                    ? 'bg-white text-rose-600 shadow-2xs'
+                    : 'text-slate-500'
+                }`}
+                title="高品質 JPG (0.92)"
+              >
+                JPG
+              </button>
+              <button
+                type="button"
+                onClick={() => onChangeExportFormat('png')}
+                className={`h-7 px-2.5 rounded-full text-xs font-medium transition whitespace-nowrap ${
+                  exportFormat === 'png'
+                    ? 'bg-white text-rose-600 shadow-2xs'
+                    : 'text-slate-500'
+                }`}
+                title="無損 PNG"
+              >
+                PNG
+              </button>
+            </div>
 
-        {hasPhotos && (
-          <div className="inline-flex items-center bg-rose-50/80 border border-rose-100/80 rounded-full p-0.5">
             <button
               type="button"
-              onClick={() => onChangeExportFormat('jpeg')}
-              className={`px-2 py-1 rounded-full text-[11px] font-medium transition ${
-                exportFormat === 'jpeg'
-                  ? 'bg-white text-rose-600 shadow-2xs'
-                  : 'text-slate-500'
-              }`}
-              title="高品質 JPG (0.92)"
+              disabled={isExporting}
+              onClick={onExport}
+              className="h-9 px-3.5 rounded-full inline-flex items-center justify-center gap-1.5 text-xs font-semibold bg-gradient-to-r from-orange-400 via-rose-500 to-fuchsia-500 text-white shadow-md shadow-rose-500/25 hover:brightness-105 active:scale-95 disabled:opacity-40 disabled:pointer-events-none transition whitespace-nowrap shrink-0"
             >
-              JPG
-            </button>
-            <button
-              type="button"
-              onClick={() => onChangeExportFormat('png')}
-              className={`px-2 py-1 rounded-full text-[11px] font-medium transition ${
-                exportFormat === 'png'
-                  ? 'bg-white text-rose-600 shadow-2xs'
-                  : 'text-slate-500'
-              }`}
-              title="無損 PNG"
-            >
-              PNG
+              <IconDownload className="w-3.5 h-3.5 shrink-0" />
+              <span>
+                {isExporting
+                  ? '處理中...'
+                  : splitCount > 1
+                    ? `儲存 (${splitCount}張)`
+                    : '儲存'}
+              </span>
             </button>
           </div>
-        )}
-
-        <button
-          type="button"
-          disabled={!hasPhotos || isExporting}
-          onClick={onExport}
-          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-gradient-to-r from-orange-400 via-rose-500 to-fuchsia-500 text-white shadow-md shadow-rose-500/25 hover:brightness-105 active:scale-95 disabled:opacity-40 disabled:pointer-events-none transition"
-        >
-          <IconDownload className="w-3.5 h-3.5" />
-          <span>
-            {isExporting
-              ? '處理中...'
-              : splitCount > 1
-                ? `儲存 (${splitCount}張)`
-                : '儲存'}
-          </span>
-        </button>
-      </div>
+        </>
+      )}
     </header>
   );
 }

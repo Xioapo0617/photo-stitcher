@@ -93,6 +93,10 @@ export function ShortcutModal({ open, onClose }: ShortcutModalProps) {
             </div>
           ))}
         </div>
+        {/* PWA Home Screen tip */}
+        <div className="rounded-2xl bg-violet-50/70 border border-violet-100 px-3 py-2 text-[11px] text-violet-700 leading-relaxed">
+          💡 <strong>免按貼上小技巧：</strong>將本網站「加入主畫面」後，即可直接從相簿分享選單點選「小蔡の拼貼空間」，免經過剪貼簿、免按貼上秒進編輯！
+        </div>
       </div>
     </div>
   );

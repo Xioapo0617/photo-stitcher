@@ -64,7 +64,7 @@ self.addEventListener('fetch', (event) => {
         } catch {
           // Ignore parse errors and still redirect to app
         }
-        return Response.redirect('/?from=share', 303);
+        return Response.redirect('/?shared=1', 303);
       })()
     );
   }
