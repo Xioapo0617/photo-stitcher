@@ -305,13 +305,14 @@ function renderVertical(params: RenderParams): RenderResult {
   ctx.scale(scaleFactor, scaleFactor);
 
   const useCustomGapColor =
-    poster.backgroundId === 'white' && vertical.gapColor !== '#FFFFFF';
+    poster.customBgColor ||
+    (poster.backgroundId === 'white' && vertical.gapColor !== '#FFFFFF');
   paintCanvasBackground(
     ctx,
     canvasW,
     canvasH,
     poster.backgroundId,
-    useCustomGapColor ? vertical.gapColor : undefined
+    poster.customBgColor ?? (useCustomGapColor ? vertical.gapColor : undefined)
   );
 
   if (presetDims) {
@@ -415,13 +416,14 @@ function renderHorizontal(params: RenderParams): RenderResult {
   ctx.scale(scaleFactor, scaleFactor);
 
   const useCustomGapColor =
-    poster.backgroundId === 'white' && horizontal.gapColor !== '#FFFFFF';
+    poster.customBgColor ||
+    (poster.backgroundId === 'white' && horizontal.gapColor !== '#FFFFFF');
   paintCanvasBackground(
     ctx,
     canvasW,
     canvasH,
     poster.backgroundId,
-    useCustomGapColor ? horizontal.gapColor : undefined
+    poster.customBgColor ?? (useCustomGapColor ? horizontal.gapColor : undefined)
   );
 
   if (presetDims) {
@@ -517,7 +519,13 @@ function renderGrid(params: RenderParams): RenderResult {
       ctx.save();
       configureHighQualityContext(ctx);
       ctx.scale(scaleFactor, scaleFactor);
-      paintCanvasBackground(ctx, canvasW, canvasH, poster.backgroundId);
+      paintCanvasBackground(
+        ctx,
+        canvasW,
+        canvasH,
+        poster.backgroundId,
+        poster.customBgColor
+      );
 
       cellsPerCanvas.forEach((cell, cellIdx) => {
         const photoIdx = s * groupSize + cell.photoOffset;
@@ -588,6 +596,7 @@ function renderFree(params: RenderParams): RenderResult {
   const canvasW = presetDims ? presetDims.width : 1080;
   const canvasH = presetDims ? presetDims.height : 1440;
   const unit = Math.min(canvasW, canvasH) / 1080;
+  const pad = poster.outerPadding * unit;
   const radius = poster.borderRadius * unit;
 
   const { canvas, scaleFactor } = createSizedCanvas(canvasW, canvasH, previewDpr);
@@ -597,7 +606,22 @@ function renderFree(params: RenderParams): RenderResult {
   ctx.save();
   configureHighQualityContext(ctx);
   ctx.scale(scaleFactor, scaleFactor);
-  paintCanvasBackground(ctx, canvasW, canvasH, poster.backgroundId);
+  paintCanvasBackground(
+    ctx,
+    canvasW,
+    canvasH,
+    poster.backgroundId,
+    poster.customBgColor
+  );
+
+  const safeW = Math.max(20, canvasW - pad * 2);
+  const safeH = Math.max(20, canvasH - pad * 2);
+
+  if (pad > 0) {
+    ctx.beginPath();
+    ctx.rect(pad, pad, safeW, safeH);
+    ctx.clip();
+  }
 
   const photoMap = new Map(photos.map((p) => [p.id, p]));
   const sortedLayers = [...freeLayers].sort((a, b) => a.zIndex - b.zIndex);
@@ -607,12 +631,12 @@ function renderFree(params: RenderParams): RenderResult {
     if (!photo) continue;
 
     const eff = getEffectiveDimensions(photo);
-    const targetW = layer.baseWidthRatio * canvasW * layer.scale;
+    const targetW = layer.baseWidthRatio * safeW * layer.scale;
     const imgScale = targetW / eff.width;
     const targetH = eff.height * imgScale;
 
-    const cx = layer.x * canvasW;
-    const cy = layer.y * canvasH;
+    const cx = pad + layer.x * safeW;
+    const cy = pad + layer.y * safeH;
 
     ctx.save();
     ctx.translate(cx, cy);

@@ -64,6 +64,7 @@ export interface PosterSettings {
   innerGap: number; // 0 ~ 40
   borderRadius: number; // 0 ~ 48
   backgroundId: BackgroundId;
+  customBgColor?: string;
 }
 
 export interface CellTransform {

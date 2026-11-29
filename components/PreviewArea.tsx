@@ -30,6 +30,8 @@ interface PreviewAreaProps {
   onSelectFreePhotoId: (id: string | null) => void;
   onChangeFreeLayer: (photoId: string, patch: Partial<FreeLayer>) => void;
   isLoadingPhotos: boolean;
+  isFromShortcut: boolean;
+  onImportFromClipboard: () => void;
   onPickFiles: (files: File[]) => void;
   onDropFiles: (files: File[]) => void;
 }
@@ -86,6 +88,8 @@ export function PreviewArea({
   onSelectFreePhotoId,
   onChangeFreeLayer,
   isLoadingPhotos,
+  isFromShortcut,
+  onImportFromClipboard,
   onPickFiles,
   onDropFiles,
 }: PreviewAreaProps) {
@@ -110,7 +114,7 @@ export function PreviewArea({
     if (scrollRef.current) {
       scrollRef.current.scrollTo({ left: 0, top: 0 });
     }
-  }, [canvases.length, mainMode, photos.length]);
+  }, [canvases.length, mainMode, photos.length, verticalPreviewMode]);
 
   useEffect(() => {
     if (!selectedPhotoId) return;
@@ -145,35 +149,53 @@ export function PreviewArea({
           }
         }}
       >
-        <label className="relative w-full max-w-xs aspect-[4/3] rounded-3xl border-2 border-dashed border-rose-200 bg-white/80 backdrop-blur-md hover:border-rose-300 active:scale-[0.98] transition flex flex-col items-center justify-center gap-3 p-6 shadow-lg shadow-rose-200/30 cursor-pointer">
-          <input
-            type="file"
-            accept="image/*"
-            multiple
-            className="sr-only"
-            onChange={(e) => {
-              const files = e.target.files ? Array.from(e.target.files) : [];
-              e.target.value = '';
-              if (files.length > 0) {
-                onPickFiles(files);
-              }
-            }}
-          />
-          <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-orange-100 via-rose-100 to-violet-100 flex items-center justify-center text-rose-500 shadow-inner">
-            <IconImagePlus className="w-7 h-7" />
-          </div>
-          <div className="text-center">
-            <p className="text-sm font-bold text-slate-800">
-              {isLoadingPhotos ? '正在載入圖片...' : '選擇圖片開始拼貼'}
-            </p>
-            <p className="text-xs text-slate-400 mt-1">
-              支援長截圖拼接、宮格分拆、海報邊框與自由拼貼
-            </p>
-          </div>
-          <span className="mt-1 px-5 py-2 rounded-full bg-gradient-to-r from-orange-400 via-rose-500 to-fuchsia-500 text-white text-xs font-semibold shadow-md shadow-rose-500/25">
-            {isLoadingPhotos ? '請稍候...' : '從相簿選取（可多選）'}
-          </span>
-        </label>
+        <div className="w-full max-w-xs flex flex-col items-center gap-3">
+          {isFromShortcut && (
+            <button
+              type="button"
+              onClick={onImportFromClipboard}
+              disabled={isLoadingPhotos}
+              className="w-full py-4 px-5 rounded-3xl bg-gradient-to-r from-orange-400 via-rose-500 to-fuchsia-500 text-white shadow-xl shadow-rose-500/30 hover:brightness-105 active:scale-[0.98] transition flex flex-col items-center justify-center gap-1.5"
+            >
+              <span className="text-base font-bold">
+                {isLoadingPhotos ? '正在匯入剪貼簿照片...' : '點此匯入剛選取的照片'}
+              </span>
+              <span className="text-[11px] text-rose-100">
+                自動讀取 iOS 捷徑剪貼簿中的所有圖片
+              </span>
+            </button>
+          )}
+
+          <label className="relative w-full aspect-[4/3] rounded-3xl border-2 border-dashed border-rose-200 bg-white/80 backdrop-blur-md hover:border-rose-300 active:scale-[0.98] transition flex flex-col items-center justify-center gap-3 p-6 shadow-lg shadow-rose-200/30 cursor-pointer">
+            <input
+              type="file"
+              accept="image/*"
+              multiple
+              className="sr-only"
+              onChange={(e) => {
+                const files = e.target.files ? Array.from(e.target.files) : [];
+                e.target.value = '';
+                if (files.length > 0) {
+                  onPickFiles(files);
+                }
+              }}
+            />
+            <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-orange-100 via-rose-100 to-violet-100 flex items-center justify-center text-rose-500 shadow-inner">
+              <IconImagePlus className="w-7 h-7" />
+            </div>
+            <div className="text-center">
+              <p className="text-sm font-bold text-slate-800">
+                {isLoadingPhotos ? '正在載入圖片...' : '選擇圖片開始拼貼'}
+              </p>
+              <p className="text-xs text-slate-400 mt-1">
+                支援長截圖拼接、宮格分拆、海報邊框與自由拼貼（可直接貼上）
+              </p>
+            </div>
+            <span className="mt-1 px-5 py-2 rounded-full bg-gradient-to-r from-orange-400 via-rose-500 to-fuchsia-500 text-white text-xs font-semibold shadow-md shadow-rose-500/25">
+              {isLoadingPhotos ? '請稍候...' : '從相簿選取（可多選）'}
+            </span>
+          </label>
+        </div>
       </main>
     );
   }
@@ -455,10 +477,10 @@ export function PreviewArea({
           isSplitMode
             ? 'flex-row overflow-x-auto snap-x snap-mandatory items-center px-6 gap-4 no-scrollbar'
             : isTallVertical
-              ? 'flex-col overflow-y-auto items-center py-4 px-4'
+              ? 'flex-col overflow-y-auto items-center justify-start py-3 px-3'
               : isWideHorizontal
                 ? 'flex-row overflow-x-auto items-center px-4 py-4'
-                : 'items-center justify-center p-4'
+                : 'items-center justify-center p-3'
         }`}
       >
         {canvases.map((canvas, idx) => {
@@ -477,26 +499,38 @@ export function PreviewArea({
               onPointerUp={handleCanvasPointerUp}
               onPointerCancel={handleCanvasPointerUp}
               onWheel={(e) => handleWheel(e, idx)}
-              className={`relative shrink-0 flex items-center justify-center ${
-                isSplitMode ? 'snap-center w-[84%] sm:w-[60%] max-w-md h-full py-6' : ''
-              } ${
-                !isSplitMode && !isTallVertical && !isWideHorizontal
-                  ? 'max-w-full max-h-full'
-                  : ''
+              className={`relative shrink-0 ${
+                isSplitMode
+                  ? 'snap-center w-[84%] sm:w-[60%] max-w-md h-full py-6 flex items-center justify-center'
+                  : isTallVertical
+                    ? 'mx-auto block'
+                    : isVerticalFit
+                      ? 'max-h-full max-w-full flex items-center justify-center'
+                      : !isWideHorizontal
+                        ? 'max-w-full max-h-full flex items-center justify-center'
+                        : 'flex items-center justify-center'
               } ${touchClass}`}
               style={
-                !isSplitMode && !isTallVertical && !isWideHorizontal
+                isVerticalFit
                   ? {
                       aspectRatio: `${canvas.width} / ${canvas.height}`,
+                      height: canvas.height >= canvas.width ? '100%' : 'auto',
+                      width: canvas.width > canvas.height ? '100%' : 'auto',
                       maxHeight: '100%',
                       maxWidth: '100%',
                     }
-                  : isTallVertical
+                  : !isSplitMode && !isTallVertical && !isWideHorizontal
                     ? {
-                        width: `${Math.round(380 * (verticalZoomPct / 100))}px`,
+                        aspectRatio: `${canvas.width} / ${canvas.height}`,
+                        maxHeight: '100%',
                         maxWidth: '100%',
                       }
-                    : undefined
+                    : isTallVertical
+                      ? {
+                          width: `${verticalZoomPct}%`,
+                          maxWidth: '460px',
+                        }
+                      : undefined
               }
             >
               <CanvasMirror

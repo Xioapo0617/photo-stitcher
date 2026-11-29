@@ -327,6 +327,57 @@ export function ControlPanel({
             })}
           </div>
 
+          <SliderRow
+            label="圖片間距"
+            value={poster.innerGap}
+            min={0}
+            max={40}
+            unit="px"
+            onChange={(v) => onChangePoster({ ...poster, innerGap: v })}
+          />
+
+          <div className="flex items-center gap-2">
+            <span className="w-24 shrink-0 text-xs font-medium text-slate-600">
+              間距背景色
+            </span>
+            <div className="flex items-center gap-2 flex-wrap">
+              {GAP_COLORS.map((c) => {
+                const active =
+                  (poster.customBgColor ?? '') === c.value ||
+                  (!poster.customBgColor &&
+                    ((c.value === '#FFFFFF' && poster.backgroundId === 'white') ||
+                      (c.value === '#111111' && poster.backgroundId === 'black') ||
+                      (c.value === '#C5C6C0' && poster.backgroundId === 'morandi') ||
+                      (c.value === '#F6F2E9' && poster.backgroundId === 'paper')));
+                return (
+                  <button
+                    key={c.value}
+                    type="button"
+                    title={c.label}
+                    onClick={() =>
+                      onChangePoster({ ...poster, customBgColor: c.value })
+                    }
+                    className={`w-6 h-6 rounded-full border transition ${
+                      active
+                        ? 'border-rose-500 ring-2 ring-rose-400/30 scale-110'
+                        : 'border-slate-300'
+                    }`}
+                    style={{ backgroundColor: c.value }}
+                  />
+                );
+              })}
+              <input
+                type="color"
+                value={poster.customBgColor ?? '#FFFFFF'}
+                onChange={(e) =>
+                  onChangePoster({ ...poster, customBgColor: e.target.value })
+                }
+                aria-label="自訂宮格背景色"
+                className="w-6 h-6 rounded-full overflow-hidden border border-slate-300 cursor-pointer bg-transparent p-0"
+              />
+            </div>
+          </div>
+
           {selectedCellPhotoId ? (
             <div className="flex items-center gap-2 bg-rose-50/70 rounded-2xl px-2.5 py-1.5 border border-rose-100">
               <span className="text-[11px] font-medium text-rose-700 shrink-0">
@@ -489,7 +540,11 @@ export function ControlPanel({
                   key={bg.id}
                   type="button"
                   onClick={() =>
-                    onChangePoster({ ...poster, backgroundId: bg.id })
+                    onChangePoster({
+                      ...poster,
+                      backgroundId: bg.id,
+                      customBgColor: undefined,
+                    })
                   }
                   className="shrink-0 flex flex-col items-center gap-1"
                 >
@@ -580,6 +635,53 @@ export function ControlPanel({
                 </button>
               </div>
             )}
+          </div>
+
+          <SliderRow
+            label="安全距離"
+            value={poster.outerPadding}
+            min={0}
+            max={80}
+            unit="px"
+            onChange={(v) => onChangePoster({ ...poster, outerPadding: v })}
+          />
+
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
+            <span className="shrink-0 text-xs font-medium text-slate-600 mr-1">
+              畫布背景
+            </span>
+            {BACKGROUND_PRESETS.map((bg) => {
+              const active = !poster.customBgColor && poster.backgroundId === bg.id;
+              return (
+                <button
+                  key={bg.id}
+                  type="button"
+                  title={bg.label}
+                  onClick={() =>
+                    onChangePoster({
+                      ...poster,
+                      backgroundId: bg.id,
+                      customBgColor: undefined,
+                    })
+                  }
+                  className={`shrink-0 w-6 h-6 rounded-full border transition ${
+                    active
+                      ? 'border-rose-500 ring-2 ring-rose-400/30 scale-110'
+                      : 'border-slate-300'
+                  }`}
+                  style={{ background: bg.previewCss }}
+                />
+              );
+            })}
+            <input
+              type="color"
+              value={poster.customBgColor ?? '#FFFFFF'}
+              onChange={(e) =>
+                onChangePoster({ ...poster, customBgColor: e.target.value })
+              }
+              aria-label="自訂畫布背景色"
+              className="shrink-0 w-6 h-6 rounded-full overflow-hidden border border-slate-300 cursor-pointer bg-transparent p-0"
+            />
           </div>
 
           {selectedFreeLayer ? (

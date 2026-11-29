@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { BottomTabs } from '@/components/BottomTabs';
 import { ControlPanel } from '@/components/ControlPanel';
 import { PreviewArea } from '@/components/PreviewArea';
@@ -108,6 +108,11 @@ export function PhotoStitcherApp() {
 
   const [exportFormat, setExportFormat] = useState<ExportFormat>('jpeg');
   const [dpr, setDpr] = useState<number>(2);
+  const isFromShortcut = useSyncExternalStore(
+    () => () => {},
+    () => new URLSearchParams(window.location.search).get('from') === 'shortcut',
+    () => false
+  );
 
   useEffect(() => {
     const updateDpr = () => {
@@ -213,6 +218,70 @@ export function PhotoStitcherApp() {
     },
     [showToast]
   );
+
+  // Global paste listener for multi-image paste
+  useEffect(() => {
+    const handlePaste = (e: ClipboardEvent) => {
+      const items = e.clipboardData?.items;
+      const files: File[] = [];
+      if (items) {
+        for (let i = 0; i < items.length; i++) {
+          if (items[i].type.startsWith('image/')) {
+            const file = items[i].getAsFile();
+            if (file) files.push(file);
+          }
+        }
+      }
+      if (files.length === 0 && e.clipboardData?.files?.length) {
+        files.push(
+          ...Array.from(e.clipboardData.files).filter((f) =>
+            f.type.startsWith('image/')
+          )
+        );
+      }
+      if (files.length > 0) {
+        e.preventDefault();
+        void handleFilesSelected(
+          files,
+          photosRef.current.length > 0 ? 'append' : 'replace'
+        );
+        showToast(`已從剪貼簿貼上 ${files.length} 張圖片`);
+      }
+    };
+    window.addEventListener('paste', handlePaste);
+    return () => window.removeEventListener('paste', handlePaste);
+  }, [handleFilesSelected, showToast]);
+
+  const handleImportFromClipboard = useCallback(async () => {
+    if (!navigator.clipboard || typeof navigator.clipboard.read !== 'function') {
+      showToast('此瀏覽器不支援直接讀取剪貼簿，請長按貼上或從相簿選取');
+      return;
+    }
+    try {
+      const clipboardItems = await navigator.clipboard.read();
+      const files: File[] = [];
+      for (const item of clipboardItems) {
+        const imageType = item.types.find((t) => t.startsWith('image/'));
+        if (imageType) {
+          const blob = await item.getType(imageType);
+          const ext = imageType.split('/')[1]?.split('+')[0] || 'png';
+          files.push(
+            new File([blob], `shortcut-${Date.now()}-${files.length}.${ext}`, {
+              type: imageType,
+            })
+          );
+        }
+      }
+      if (files.length === 0) {
+        showToast('剪貼簿中沒有圖片，請先從捷徑複製照片');
+        return;
+      }
+      await handleFilesSelected(files, 'replace');
+      showToast(`已從捷徑匯入 ${files.length} 張照片`);
+    } catch {
+      showToast('無法讀取剪貼簿，請允許貼上權限或改用相簿選取');
+    }
+  }, [handleFilesSelected, showToast]);
 
   const handleChangeTab = (tab: TabMode) => {
     setActiveTab(tab);
@@ -385,6 +454,8 @@ export function PhotoStitcherApp() {
         onSelectFreePhotoId={setSelectedFreePhotoId}
         onChangeFreeLayer={handleChangeFreeLayer}
         isLoadingPhotos={isLoadingPhotos}
+        isFromShortcut={isFromShortcut}
+        onImportFromClipboard={() => void handleImportFromClipboard()}
         onPickFiles={(files) => void handleFilesSelected(files, 'replace')}
         onDropFiles={(files) =>
           void handleFilesSelected(files, photos.length > 0 ? 'append' : 'replace')
