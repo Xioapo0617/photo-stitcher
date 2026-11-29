@@ -1,0 +1,436 @@
+'use client';
+
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { BottomTabs } from '@/components/BottomTabs';
+import { ControlPanel } from '@/components/ControlPanel';
+import { PreviewArea } from '@/components/PreviewArea';
+import { ThumbnailStrip } from '@/components/ThumbnailStrip';
+import { TopBar } from '@/components/TopBar';
+import {
+  exportAndSaveCanvases,
+  renderCollage,
+  RenderResult,
+} from '@/lib/canvasRenderer';
+import { getLayoutsForCount } from '@/lib/gridLayouts';
+import {
+  CellTransform,
+  ExportFormat,
+  FreeLayer,
+  GridLayout,
+  HorizontalSettings,
+  MainRenderMode,
+  PhotoItem,
+  PosterSettings,
+  RotationDeg,
+  TabMode,
+  VerticalSettings,
+} from '@/types/collage';
+
+function loadImageFile(file: File): Promise<PhotoItem> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      resolve({
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
+        file,
+        url,
+        img,
+        width: img.naturalWidth,
+        height: img.naturalHeight,
+        rotation: 0,
+        flipH: false,
+      });
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error(`無法讀取圖片：${file.name}`));
+    };
+    img.src = url;
+  });
+}
+
+function buildDefaultFreeLayers(
+  photos: PhotoItem[],
+  existing: FreeLayer[]
+): FreeLayer[] {
+  const existingMap = new Map(existing.map((l) => [l.photoId, l]));
+  const total = Math.max(1, photos.length);
+  const cols = total <= 1 ? 1 : total <= 4 ? 2 : 3;
+
+  return photos.map((photo, idx) => {
+    const prev = existingMap.get(photo.id);
+    if (prev) return prev;
+    const col = idx % cols;
+    const row = Math.floor(idx / cols);
+    const rows = Math.ceil(total / cols);
+    return {
+      photoId: photo.id,
+      x: (col + 0.5) / cols,
+      y: (row + 0.5) / Math.max(1, rows),
+      baseWidthRatio: total === 1 ? 0.65 : total <= 4 ? 0.44 : 0.32,
+      scale: 1,
+      rotation: 0,
+      zIndex: idx + 1,
+    };
+  });
+}
+
+export function PhotoStitcherApp() {
+  const [photos, setPhotos] = useState<PhotoItem[]>([]);
+  const [selectedPhotoId, setSelectedPhotoId] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<TabMode>('vertical');
+  const [mainMode, setMainMode] = useState<MainRenderMode>('vertical');
+
+  const [vertical, setVertical] = useState<VerticalSettings>({
+    cropTopPct: 0,
+    cropBottomPct: 0,
+    gap: 0,
+    gapColor: '#FFFFFF',
+    previewMode: 'detail',
+    previewZoomPct: 100,
+  });
+
+  const [horizontal, setHorizontal] = useState<HorizontalSettings>({
+    gap: 0,
+    gapColor: '#FFFFFF',
+  });
+
+  const [poster, setPoster] = useState<PosterSettings>({
+    aspectRatio: 'auto',
+    fitMode: 'cover',
+    showSafeArea: true,
+    outerPadding: 0,
+    innerGap: 8,
+    borderRadius: 0,
+    backgroundId: 'white',
+  });
+
+  const [exportFormat, setExportFormat] = useState<ExportFormat>('jpeg');
+  const [dpr, setDpr] = useState<number>(2);
+
+  useEffect(() => {
+    const updateDpr = () => {
+      setDpr(Math.min(window.devicePixelRatio || 1, 3));
+    };
+    updateDpr();
+    window.addEventListener('resize', updateDpr);
+    return () => window.removeEventListener('resize', updateDpr);
+  }, []);
+
+  const [selectedGridLayoutId, setSelectedGridLayoutId] = useState<string>('4-2x2');
+  const [cellTransforms, setCellTransforms] = useState<Record<string, CellTransform>>({});
+  const [selectedCellPhotoId, setSelectedCellPhotoId] = useState<string | null>(null);
+
+  const [freeLayers, setFreeLayers] = useState<FreeLayer[]>([]);
+  const [selectedFreePhotoId, setSelectedFreePhotoId] = useState<string | null>(null);
+
+  const [isExporting, setIsExporting] = useState(false);
+  const [isLoadingPhotos, setIsLoadingPhotos] = useState(false);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  const toastTimerRef = useRef<number | null>(null);
+
+  const showToast = useCallback((msg: string) => {
+    setToastMessage(msg);
+    if (toastTimerRef.current) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = window.setTimeout(() => {
+      setToastMessage(null);
+    }, 3200);
+  }, []);
+
+  // Revoke object URLs on unmount
+  const photosRef = useRef<PhotoItem[]>([]);
+  useEffect(() => {
+    photosRef.current = photos;
+  }, [photos]);
+  useEffect(() => {
+    return () => {
+      photosRef.current.forEach((p) => URL.revokeObjectURL(p.url));
+    };
+  }, []);
+
+  const availableGridLayouts = useMemo(
+    () => getLayoutsForCount(photos.length),
+    [photos.length]
+  );
+
+  const selectedGridLayout: GridLayout = useMemo(() => {
+    return (
+      availableGridLayouts.find((l) => l.id === selectedGridLayoutId) ??
+      availableGridLayouts[0]
+    );
+  }, [availableGridLayouts, selectedGridLayoutId]);
+
+  const handleFilesSelected = useCallback(
+    async (fileList: File[], mode: 'replace' | 'append') => {
+      const imageFiles = fileList.filter(
+        (f) => !f.type || f.type.startsWith('image/')
+      );
+      if (imageFiles.length === 0) {
+        showToast('未偵測到支援的圖片格式');
+        return;
+      }
+
+      setIsLoadingPhotos(true);
+      try {
+        const results = await Promise.allSettled(imageFiles.map(loadImageFile));
+        const loaded = results
+          .filter(
+            (r): r is PromiseFulfilledResult<PhotoItem> => r.status === 'fulfilled'
+          )
+          .map((r) => r.value);
+
+        if (loaded.length === 0) {
+          showToast('圖片無法解碼，請改選 JPG / PNG 圖片');
+          return;
+        }
+
+        const nextPhotos =
+          mode === 'replace' ? loaded : [...photosRef.current, ...loaded];
+
+        if (mode === 'replace') {
+          photosRef.current.forEach((p) => URL.revokeObjectURL(p.url));
+          setSelectedPhotoId(null);
+          setSelectedCellPhotoId(null);
+          setSelectedFreePhotoId(null);
+          setCellTransforms({});
+        }
+
+        setPhotos(nextPhotos);
+        setFreeLayers((prevLayers) => buildDefaultFreeLayers(nextPhotos, prevLayers));
+
+        if (loaded.length < imageFiles.length) {
+          showToast(`已載入 ${loaded.length} 張，${imageFiles.length - loaded.length} 張無法讀取`);
+        }
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : '圖片載入失敗');
+      } finally {
+        setIsLoadingPhotos(false);
+      }
+    },
+    [showToast]
+  );
+
+  const handleChangeTab = (tab: TabMode) => {
+    setActiveTab(tab);
+    if (tab !== 'poster') {
+      setMainMode(tab);
+    }
+  };
+
+  const handleMovePhoto = (id: string, dir: -1 | 1) => {
+    setPhotos((prev) => {
+      const idx = prev.findIndex((p) => p.id === id);
+      const target = idx + dir;
+      if (idx < 0 || target < 0 || target >= prev.length) return prev;
+      const copy = [...prev];
+      const [item] = copy.splice(idx, 1);
+      copy.splice(target, 0, item);
+      return copy;
+    });
+  };
+
+  const handleRotatePhoto = (id: string) => {
+    setPhotos((prev) =>
+      prev.map((p) =>
+        p.id === id
+          ? { ...p, rotation: (((p.rotation + 90) % 360) as RotationDeg) }
+          : p
+      )
+    );
+  };
+
+  const handleFlipPhoto = (id: string) => {
+    setPhotos((prev) =>
+      prev.map((p) => (p.id === id ? { ...p, flipH: !p.flipH } : p))
+    );
+  };
+
+  const handleDeletePhoto = (id: string) => {
+    setPhotos((prev) => {
+      const target = prev.find((p) => p.id === id);
+      if (target) URL.revokeObjectURL(target.url);
+      return prev.filter((p) => p.id !== id);
+    });
+    setFreeLayers((prev) => prev.filter((l) => l.photoId !== id));
+    if (selectedPhotoId === id) setSelectedPhotoId(null);
+    if (selectedCellPhotoId === id) setSelectedCellPhotoId(null);
+    if (selectedFreePhotoId === id) setSelectedFreePhotoId(null);
+  };
+
+  const handleChangeCellTransform = (photoId: string, next: CellTransform) => {
+    setCellTransforms((prev) => ({ ...prev, [photoId]: next }));
+  };
+
+  const handleChangeFreeLayer = (photoId: string, patch: Partial<FreeLayer>) => {
+    setFreeLayers((prev) =>
+      prev.map((l) => (l.photoId === photoId ? { ...l, ...patch } : l))
+    );
+  };
+
+  const handleMoveFreeLayerOrder = (photoId: string, dir: 'up' | 'down') => {
+    setFreeLayers((prev) => {
+      const sorted = [...prev].sort((a, b) => a.zIndex - b.zIndex);
+      const idx = sorted.findIndex((l) => l.photoId === photoId);
+      if (idx < 0) return prev;
+      const swapIdx = dir === 'up' ? idx + 1 : idx - 1;
+      if (swapIdx < 0 || swapIdx >= sorted.length) return prev;
+      const tempZ = sorted[idx].zIndex;
+      sorted[idx] = { ...sorted[idx], zIndex: sorted[swapIdx].zIndex };
+      sorted[swapIdx] = { ...sorted[swapIdx], zIndex: tempZ };
+      return sorted;
+    });
+  };
+
+  // Live preview render at Retina DPR for sharp text & details
+  const previewResult: RenderResult = useMemo(() => {
+    return renderCollage({
+      mode: mainMode,
+      photos,
+      vertical,
+      horizontal,
+      poster,
+      gridLayout: selectedGridLayout,
+      cellTransforms,
+      freeLayers,
+      previewDpr: dpr,
+    });
+  }, [
+    mainMode,
+    photos,
+    vertical,
+    horizontal,
+    poster,
+    selectedGridLayout,
+    cellTransforms,
+    freeLayers,
+    dpr,
+  ]);
+
+  const handleExport = async () => {
+    if (photos.length === 0 || isExporting) return;
+    setIsExporting(true);
+    try {
+      // Allow UI to show loading state before heavy offscreen canvas work
+      await new Promise((r) => setTimeout(r, 30));
+      const fullRes = renderCollage({
+        mode: mainMode,
+        photos,
+        vertical,
+        horizontal,
+        poster,
+        gridLayout: selectedGridLayout,
+        cellTransforms,
+        freeLayers,
+      });
+      const result = await exportAndSaveCanvases(
+        fullRes.canvases,
+        'stitch',
+        exportFormat
+      );
+      if (result.method !== 'cancelled') {
+        showToast(`已儲存 ${result.count} 張圖片`);
+      }
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '匯出失敗，請重試');
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  const selectedFreeLayer = useMemo(
+    () => freeLayers.find((l) => l.photoId === selectedFreePhotoId) ?? null,
+    [freeLayers, selectedFreePhotoId]
+  );
+
+  const splitCount = mainMode === 'grid' ? selectedGridLayout.splitCount : 1;
+
+  return (
+    <div className="h-[100dvh] w-full flex flex-col bg-white text-neutral-900 overflow-hidden select-none">
+      <TopBar
+        hasPhotos={photos.length > 0}
+        photoCount={photos.length}
+        splitCount={splitCount}
+        exportFormat={exportFormat}
+        isExporting={isExporting}
+        onChangeExportFormat={setExportFormat}
+        onReselectFiles={(files) => void handleFilesSelected(files, 'replace')}
+        onAddFiles={(files) => void handleFilesSelected(files, 'append')}
+        onExport={() => void handleExport()}
+      />
+
+      <PreviewArea
+        photos={photos}
+        mainMode={mainMode}
+        canvases={previewResult.canvases}
+        cellRects={previewResult.cellRects}
+        aspectRatio={poster.aspectRatio}
+        showSafeArea={poster.showSafeArea}
+        selectedPhotoId={selectedPhotoId}
+        verticalPreviewMode={vertical.previewMode}
+        verticalZoomPct={vertical.previewZoomPct}
+        cellTransforms={cellTransforms}
+        selectedCellPhotoId={selectedCellPhotoId}
+        onSelectCellPhotoId={setSelectedCellPhotoId}
+        onChangeCellTransform={handleChangeCellTransform}
+        freeLayers={freeLayers}
+        selectedFreePhotoId={selectedFreePhotoId}
+        onSelectFreePhotoId={setSelectedFreePhotoId}
+        onChangeFreeLayer={handleChangeFreeLayer}
+        isLoadingPhotos={isLoadingPhotos}
+        onPickFiles={(files) => void handleFilesSelected(files, 'replace')}
+        onDropFiles={(files) =>
+          void handleFilesSelected(files, photos.length > 0 ? 'append' : 'replace')
+        }
+      />
+
+      {photos.length > 0 && (
+        <>
+          <ThumbnailStrip
+            photos={photos}
+            selectedPhotoId={selectedPhotoId}
+            onSelectPhoto={setSelectedPhotoId}
+            onMovePhoto={handleMovePhoto}
+            onRotatePhoto={handleRotatePhoto}
+            onFlipPhoto={handleFlipPhoto}
+            onDeletePhoto={handleDeletePhoto}
+          />
+
+          <ControlPanel
+            activeTab={activeTab}
+            vertical={vertical}
+            onChangeVertical={setVertical}
+            horizontal={horizontal}
+            onChangeHorizontal={setHorizontal}
+            poster={poster}
+            onChangePoster={setPoster}
+            availableGridLayouts={availableGridLayouts}
+            selectedGridLayout={selectedGridLayout}
+            onSelectGridLayout={(layout) => {
+              setSelectedGridLayoutId(layout.id);
+              setSelectedCellPhotoId(null);
+            }}
+            selectedCellPhotoId={selectedCellPhotoId}
+            cellTransforms={cellTransforms}
+            onChangeCellTransform={handleChangeCellTransform}
+            selectedFreeLayer={selectedFreeLayer}
+            onChangeFreeLayer={handleChangeFreeLayer}
+            onMoveFreeLayerOrder={handleMoveFreeLayerOrder}
+          />
+
+          <BottomTabs activeTab={activeTab} onChangeTab={handleChangeTab} />
+        </>
+      )}
+
+      {/* Toast notification */}
+      {toastMessage && (
+        <div className="fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-neutral-900/90 text-white text-xs font-medium shadow-lg backdrop-blur-xs pointer-events-none">
+          {toastMessage}
+        </div>
+      )}
+    </div>
+  );
+}
