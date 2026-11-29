@@ -32,6 +32,7 @@ interface PreviewAreaProps {
   isLoadingPhotos: boolean;
   isFromShortcut: boolean;
   onImportFromClipboard: () => void;
+  onOpenShortcutModal: () => void;
   onPickFiles: (files: File[]) => void;
   onDropFiles: (files: File[]) => void;
 }
@@ -90,6 +91,7 @@ export function PreviewArea({
   isLoadingPhotos,
   isFromShortcut,
   onImportFromClipboard,
+  onOpenShortcutModal,
   onPickFiles,
   onDropFiles,
 }: PreviewAreaProps) {
@@ -161,7 +163,7 @@ export function PreviewArea({
                 {isLoadingPhotos ? '正在匯入剪貼簿照片...' : '點此匯入剛選取的照片'}
               </span>
               <span className="text-[11px] text-rose-100">
-                自動讀取 iOS 捷徑剪貼簿中的所有圖片
+                若未自動跳轉，點擊即可讀取剛複製的照片
               </span>
             </button>
           )}
@@ -195,6 +197,14 @@ export function PreviewArea({
               {isLoadingPhotos ? '請稍候...' : '從相簿選取（可多選）'}
             </span>
           </label>
+
+          <button
+            type="button"
+            onClick={onOpenShortcutModal}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white/80 backdrop-blur-md border border-rose-100 text-xs font-medium text-rose-600 shadow-sm shadow-rose-200/20 hover:bg-white active:scale-95 transition"
+          >
+            <span>⚡ 一鍵加入 iOS 捷徑 & 使用教學</span>
+          </button>
         </div>
       </main>
     );

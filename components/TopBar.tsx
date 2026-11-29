@@ -11,6 +11,7 @@ interface TopBarProps {
   exportFormat: ExportFormat;
   isExporting: boolean;
   onChangeExportFormat: (fmt: ExportFormat) => void;
+  onOpenShortcutModal: () => void;
   onReselectFiles: (files: File[]) => void;
   onAddFiles: (files: File[]) => void;
   onExport: () => void;
@@ -23,6 +24,7 @@ export function TopBar({
   exportFormat,
   isExporting,
   onChangeExportFormat,
+  onOpenShortcutModal,
   onReselectFiles,
   onAddFiles,
   onExport,
@@ -80,6 +82,14 @@ export function TopBar({
       </div>
 
       <div className="flex items-center gap-1.5">
+        <button
+          type="button"
+          onClick={onOpenShortcutModal}
+          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] font-medium text-rose-600 bg-rose-50/90 border border-rose-100 hover:bg-rose-100/80 active:scale-95 transition"
+        >
+          <span>捷徑 / 教學</span>
+        </button>
+
         {hasPhotos && (
           <div className="inline-flex items-center bg-rose-50/80 border border-rose-100/80 rounded-full p-0.5">
             <button

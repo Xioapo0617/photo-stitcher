@@ -1,6 +1,20 @@
 import type { MetadataRoute } from 'next';
 
-export default function manifest(): MetadataRoute.Manifest {
+type ManifestWithShareTarget = MetadataRoute.Manifest & {
+  share_target?: {
+    action: string;
+    method: string;
+    enctype: string;
+    params: {
+      files: Array<{
+        name: string;
+        accept: string[];
+      }>;
+    };
+  };
+};
+
+export default function manifest(): ManifestWithShareTarget {
   return {
     name: '小蔡の拼貼空間',
     short_name: '小蔡の拼貼空間',
@@ -16,5 +30,18 @@ export default function manifest(): MetadataRoute.Manifest {
         type: 'image/x-icon',
       },
     ],
+    share_target: {
+      action: '/share-target',
+      method: 'POST',
+      enctype: 'multipart/form-data',
+      params: {
+        files: [
+          {
+            name: 'images',
+            accept: ['image/*'],
+          },
+        ],
+      },
+    },
   };
 }

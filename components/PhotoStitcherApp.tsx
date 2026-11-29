@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BottomTabs } from '@/components/BottomTabs';
 import { ControlPanel } from '@/components/ControlPanel';
 import { PreviewArea } from '@/components/PreviewArea';
+import { ShortcutModal } from '@/components/ShortcutModal';
 import { ThumbnailStrip } from '@/components/ThumbnailStrip';
 import { TopBar } from '@/components/TopBar';
 import {
@@ -12,6 +13,7 @@ import {
   RenderResult,
 } from '@/lib/canvasRenderer';
 import { getLayoutsForCount } from '@/lib/gridLayouts';
+import { consumeSharedFiles } from '@/lib/shareStorage';
 import {
   CellTransform,
   ExportFormat,
@@ -108,11 +110,8 @@ export function PhotoStitcherApp() {
 
   const [exportFormat, setExportFormat] = useState<ExportFormat>('jpeg');
   const [dpr, setDpr] = useState<number>(2);
-  const isFromShortcut = useSyncExternalStore(
-    () => () => {},
-    () => new URLSearchParams(window.location.search).get('from') === 'shortcut',
-    () => false
-  );
+  const [isShortcutModalOpen, setIsShortcutModalOpen] = useState<boolean>(false);
+  const [showShortcutFallback, setShowShortcutFallback] = useState<boolean>(false);
 
   useEffect(() => {
     const updateDpr = () => {
@@ -120,6 +119,9 @@ export function PhotoStitcherApp() {
     };
     updateDpr();
     window.addEventListener('resize', updateDpr);
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    }
     return () => window.removeEventListener('resize', updateDpr);
   }, []);
 
@@ -252,36 +254,84 @@ export function PhotoStitcherApp() {
     return () => window.removeEventListener('paste', handlePaste);
   }, [handleFilesSelected, showToast]);
 
-  const handleImportFromClipboard = useCallback(async () => {
-    if (!navigator.clipboard || typeof navigator.clipboard.read !== 'function') {
-      showToast('此瀏覽器不支援直接讀取剪貼簿，請長按貼上或從相簿選取');
-      return;
-    }
-    try {
-      const clipboardItems = await navigator.clipboard.read();
-      const files: File[] = [];
-      for (const item of clipboardItems) {
-        const imageType = item.types.find((t) => t.startsWith('image/'));
-        if (imageType) {
-          const blob = await item.getType(imageType);
-          const ext = imageType.split('/')[1]?.split('+')[0] || 'png';
-          files.push(
-            new File([blob], `shortcut-${Date.now()}-${files.length}.${ext}`, {
-              type: imageType,
-            })
-          );
+  const handleImportFromClipboard = useCallback(
+    async (silent = false) => {
+      if (!navigator.clipboard || typeof navigator.clipboard.read !== 'function') {
+        if (silent) {
+          setShowShortcutFallback(true);
+        } else {
+          showToast('此瀏覽器不支援直接讀取剪貼簿，請長按貼上或從相簿選取');
         }
-      }
-      if (files.length === 0) {
-        showToast('剪貼簿中沒有圖片，請先從捷徑複製照片');
         return;
       }
-      await handleFilesSelected(files, 'replace');
-      showToast(`已從捷徑匯入 ${files.length} 張照片`);
-    } catch {
-      showToast('無法讀取剪貼簿，請允許貼上權限或改用相簿選取');
+      try {
+        const clipboardItems = await navigator.clipboard.read();
+        const files: File[] = [];
+        for (const item of clipboardItems) {
+          const imageType = item.types.find((t) => t.startsWith('image/'));
+          if (imageType) {
+            const blob = await item.getType(imageType);
+            const ext = imageType.split('/')[1]?.split('+')[0] || 'png';
+            files.push(
+              new File([blob], `shortcut-${Date.now()}-${files.length}.${ext}`, {
+                type: imageType,
+              })
+            );
+          }
+        }
+        if (files.length === 0) {
+          if (silent) {
+            setShowShortcutFallback(true);
+          } else {
+            showToast('剪貼簿中沒有圖片，請先從捷徑複製照片');
+          }
+          return;
+        }
+        setShowShortcutFallback(false);
+        await handleFilesSelected(files, 'replace');
+        showToast(`已從捷徑自動匯入 ${files.length} 張照片`);
+      } catch {
+        if (silent) {
+          setShowShortcutFallback(true);
+        } else {
+          showToast('無法讀取剪貼簿，請允許貼上權限或改用相簿選取');
+        }
+      }
+    },
+    [handleFilesSelected, showToast]
+  );
+
+  // Auto-import ONLY on ?from=share or ?from=shortcut, and immediately clean URL
+  const autoImportedRef = useRef(false);
+  useEffect(() => {
+    if (autoImportedRef.current) return;
+    autoImportedRef.current = true;
+
+    const params = new URLSearchParams(window.location.search);
+    const fromParam = params.get('from');
+
+    if (fromParam === 'share') {
+      void (async () => {
+        try {
+          const sharedFiles = await consumeSharedFiles();
+          if (sharedFiles.length > 0) {
+            await handleFilesSelected(sharedFiles, 'replace');
+            showToast(`已自動匯入 ${sharedFiles.length} 張分享照片`);
+          }
+        } catch {
+          // Ignore IDB errors
+        } finally {
+          window.history.replaceState({}, '', '/');
+        }
+      })();
+    } else if (fromParam === 'shortcut') {
+      queueMicrotask(() => {
+        void handleImportFromClipboard(true).finally(() => {
+          window.history.replaceState({}, '', '/');
+        });
+      });
     }
-  }, [handleFilesSelected, showToast]);
+  }, [handleFilesSelected, handleImportFromClipboard, showToast]);
 
   const handleChangeTab = (tab: TabMode) => {
     setActiveTab(tab);
@@ -430,6 +480,7 @@ export function PhotoStitcherApp() {
         exportFormat={exportFormat}
         isExporting={isExporting}
         onChangeExportFormat={setExportFormat}
+        onOpenShortcutModal={() => setIsShortcutModalOpen(true)}
         onReselectFiles={(files) => void handleFilesSelected(files, 'replace')}
         onAddFiles={(files) => void handleFilesSelected(files, 'append')}
         onExport={() => void handleExport()}
@@ -454,8 +505,9 @@ export function PhotoStitcherApp() {
         onSelectFreePhotoId={setSelectedFreePhotoId}
         onChangeFreeLayer={handleChangeFreeLayer}
         isLoadingPhotos={isLoadingPhotos}
-        isFromShortcut={isFromShortcut}
-        onImportFromClipboard={() => void handleImportFromClipboard()}
+        isFromShortcut={showShortcutFallback}
+        onImportFromClipboard={() => void handleImportFromClipboard(false)}
+        onOpenShortcutModal={() => setIsShortcutModalOpen(true)}
         onPickFiles={(files) => void handleFilesSelected(files, 'replace')}
         onDropFiles={(files) =>
           void handleFilesSelected(files, photos.length > 0 ? 'append' : 'replace')
@@ -499,6 +551,11 @@ export function PhotoStitcherApp() {
           <BottomTabs activeTab={activeTab} onChangeTab={handleChangeTab} />
         </>
       )}
+
+      <ShortcutModal
+        open={isShortcutModalOpen}
+        onClose={() => setIsShortcutModalOpen(false)}
+      />
 
       {/* Toast notification */}
       {toastMessage && (
