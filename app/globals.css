@@ -3,8 +3,8 @@
 @layer base {
   html,
   body {
-    background-color: #ffffff;
-    color: #171717;
+    background: linear-gradient(145deg, #FFF7ED 0%, #FDF2F8 52%, #F5F3FF 100%);
+    color: #2D2235;
     font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Microsoft JhengHei", "Segoe UI", Roboto, sans-serif;
     overscroll-behavior: none;
     -webkit-tap-highlight-color: transparent;

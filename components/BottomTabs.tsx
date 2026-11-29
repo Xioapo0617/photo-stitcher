@@ -29,7 +29,7 @@ const TABS: Array<{
 
 export function BottomTabs({ activeTab, onChangeTab }: BottomTabsProps) {
   return (
-    <nav className="shrink-0 bg-white border-t border-neutral-200/80 px-2 pt-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))] grid grid-cols-5 gap-1 z-20">
+    <nav className="shrink-0 bg-white/80 backdrop-blur-md border-t border-rose-100/80 px-2 pt-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))] grid grid-cols-5 gap-1 z-20">
       {TABS.map(({ id, label, Icon }) => {
         const isActive = activeTab === id;
         return (
@@ -37,10 +37,10 @@ export function BottomTabs({ activeTab, onChangeTab }: BottomTabsProps) {
             key={id}
             type="button"
             onClick={() => onChangeTab(id)}
-            className={`flex flex-col items-center justify-center gap-0.5 py-1 rounded-xl transition ${
+            className={`flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-2xl transition ${
               isActive
-                ? 'text-neutral-900 font-semibold'
-                : 'text-neutral-400 hover:text-neutral-600'
+                ? 'bg-gradient-to-r from-orange-400/15 via-rose-400/15 to-violet-400/15 text-rose-600 font-semibold shadow-2xs shadow-rose-200/40'
+                : 'text-slate-400 hover:text-slate-600'
             }`}
           >
             <Icon className="w-5 h-5" />

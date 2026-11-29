@@ -68,7 +68,7 @@ function SliderRow({
 }) {
   return (
     <label className="flex items-center gap-3">
-      <span className="w-24 shrink-0 text-xs font-medium text-neutral-600">
+      <span className="w-24 shrink-0 text-xs font-medium text-slate-600">
         {label}
       </span>
       <input
@@ -78,9 +78,9 @@ function SliderRow({
         step={step}
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}
-        className="flex-1 accent-neutral-900 h-1.5 bg-neutral-300 rounded-lg cursor-pointer"
+        className="flex-1 accent-rose-500 h-1.5 bg-rose-100 rounded-lg cursor-pointer"
       />
-      <span className="w-11 text-right text-xs tabular-nums text-neutral-500">
+      <span className="w-11 text-right text-xs tabular-nums text-slate-500">
         {value}
         {unit}
       </span>
@@ -105,7 +105,7 @@ function GridLayoutThumb({ layout, active }: { layout: GridLayout; active: boole
               width={Math.max(2, r.w * 22 - 1.5)}
               height={Math.max(2, r.h * 22 - 1.5)}
               rx={1.5}
-              className={active ? 'fill-neutral-900' : 'fill-neutral-400'}
+              className={active ? 'fill-rose-500' : 'fill-slate-300'}
             />
           ))}
         </svg>
@@ -133,11 +133,11 @@ export function ControlPanel({
   onMoveFreeLayerOrder,
 }: ControlPanelProps) {
   return (
-    <div className="shrink-0 bg-neutral-100 border-t border-neutral-200/80 px-3.5 py-2.5 max-h-44 overflow-y-auto">
+    <div className="shrink-0 bg-white/75 backdrop-blur-md border-t border-rose-100/80 shadow-sm shadow-rose-200/30 px-3.5 py-2.5 max-h-44 overflow-y-auto">
       {activeTab === 'vertical' && (
         <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between gap-2 flex-wrap pb-0.5">
-            <div className="inline-flex items-center bg-white rounded-full p-0.5 border border-neutral-200">
+            <div className="inline-flex items-center bg-rose-50/80 rounded-full p-0.5 border border-rose-100">
               <button
                 type="button"
                 onClick={() =>
@@ -145,8 +145,8 @@ export function ControlPanel({
                 }
                 className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition ${
                   vertical.previewMode === 'fit'
-                    ? 'bg-neutral-900 text-white'
-                    : 'text-neutral-600'
+                    ? 'bg-gradient-to-r from-orange-400 to-rose-500 text-white shadow-xs shadow-rose-300/40'
+                    : 'text-slate-600'
                 }`}
               >
                 整圖預覽（適應視窗）
@@ -162,8 +162,8 @@ export function ControlPanel({
                 }
                 className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition ${
                   vertical.previewMode === 'detail'
-                    ? 'bg-neutral-900 text-white'
-                    : 'text-neutral-600'
+                    ? 'bg-gradient-to-r from-orange-400 to-rose-500 text-white shadow-xs shadow-rose-300/40'
+                    : 'text-slate-600'
                 }`}
               >
                 100% 細節檢視
@@ -185,9 +185,9 @@ export function ControlPanel({
                     })
                   }
                   aria-label="預覽縮放比例"
-                  className="flex-1 accent-neutral-900 h-1.5 bg-neutral-300 rounded-lg cursor-pointer"
+                  className="flex-1 accent-rose-500 h-1.5 bg-rose-100 rounded-lg cursor-pointer"
                 />
-                <span className="w-9 text-right text-[11px] tabular-nums text-neutral-500">
+                <span className="w-9 text-right text-[11px] tabular-nums text-slate-500">
                   {vertical.previewZoomPct}%
                 </span>
               </div>
@@ -308,16 +308,16 @@ export function ControlPanel({
                   key={layout.id}
                   type="button"
                   onClick={() => onSelectGridLayout(layout)}
-                  className={`shrink-0 px-2.5 py-1.5 rounded-xl border flex flex-col items-center gap-1 transition ${
+                  className={`shrink-0 px-2.5 py-1.5 rounded-2xl border flex flex-col items-center gap-1 transition ${
                     active
-                      ? 'bg-white border-neutral-900 shadow-xs'
-                      : 'bg-white/60 border-neutral-200 hover:bg-white'
+                      ? 'bg-rose-50/90 border-rose-400 shadow-xs shadow-rose-200/50'
+                      : 'bg-white/70 border-rose-100 hover:bg-white'
                   }`}
                 >
                   <GridLayoutThumb layout={layout} active={active} />
                   <span
                     className={`text-[11px] whitespace-nowrap ${
-                      active ? 'font-semibold text-neutral-900' : 'text-neutral-500'
+                      active ? 'font-semibold text-rose-600' : 'text-slate-500'
                     }`}
                   >
                     {layout.name}
@@ -328,8 +328,8 @@ export function ControlPanel({
           </div>
 
           {selectedCellPhotoId ? (
-            <div className="flex items-center gap-2 bg-white rounded-xl px-2.5 py-1.5 border border-neutral-200/70">
-              <span className="text-[11px] font-medium text-neutral-600 shrink-0">
+            <div className="flex items-center gap-2 bg-rose-50/70 rounded-2xl px-2.5 py-1.5 border border-rose-100">
+              <span className="text-[11px] font-medium text-rose-700 shrink-0">
                 單格縮放
               </span>
               <input
@@ -349,7 +349,7 @@ export function ControlPanel({
                     scale: Number(e.target.value),
                   });
                 }}
-                className="flex-1 accent-neutral-900 h-1.5 bg-neutral-200 rounded-lg cursor-pointer"
+                className="flex-1 accent-rose-500 h-1.5 bg-rose-200/70 rounded-lg cursor-pointer"
               />
               <button
                 type="button"
@@ -360,13 +360,13 @@ export function ControlPanel({
                     offsetY: 0,
                   })
                 }
-                className="text-[11px] px-2 py-0.5 rounded-md bg-neutral-100 text-neutral-600 hover:bg-neutral-200 shrink-0"
+                className="text-[11px] px-2 py-0.5 rounded-lg bg-white text-rose-600 border border-rose-100 hover:bg-rose-100/60 shrink-0"
               >
                 重置
               </button>
             </div>
           ) : (
-            <p className="text-[11px] text-neutral-400 text-center">
+            <p className="text-[11px] text-slate-400 text-center">
               提示：直接拖曳預覽中的格子可微調構圖，雙指捏合或點擊格子可縮放
             </p>
           )}
@@ -388,15 +388,15 @@ export function ControlPanel({
                   }
                   className={`shrink-0 px-3 py-1 rounded-full text-xs font-medium transition flex items-center gap-1 ${
                     active
-                      ? 'bg-neutral-900 text-white'
-                      : 'bg-white text-neutral-600 border border-neutral-200'
+                      ? 'bg-gradient-to-r from-orange-400 via-rose-500 to-fuchsia-500 text-white shadow-xs shadow-rose-300/40'
+                      : 'bg-white/80 text-slate-600 border border-rose-100'
                   }`}
                 >
                   <span>{opt.label}</span>
                   {opt.sub && (
                     <span
                       className={`text-[10px] ${
-                        active ? 'text-neutral-300' : 'text-neutral-400'
+                        active ? 'text-rose-100' : 'text-slate-400'
                       }`}
                     >
                       {opt.sub}
@@ -410,7 +410,7 @@ export function ControlPanel({
           {/* Fit mode & 9:16 safe area toggle when fixed social ratio is active */}
           {poster.aspectRatio !== 'auto' && (
             <div className="flex items-center justify-between gap-2 flex-wrap">
-              <div className="inline-flex items-center bg-white rounded-full p-0.5 border border-neutral-200">
+              <div className="inline-flex items-center bg-rose-50/80 rounded-full p-0.5 border border-rose-100">
                 <button
                   type="button"
                   onClick={() =>
@@ -418,8 +418,8 @@ export function ControlPanel({
                   }
                   className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition ${
                     poster.fitMode === 'cover'
-                      ? 'bg-neutral-900 text-white'
-                      : 'text-neutral-600'
+                      ? 'bg-gradient-to-r from-orange-400 to-rose-500 text-white shadow-xs'
+                      : 'text-slate-600'
                   }`}
                 >
                   填滿裁切 (Cover)
@@ -431,8 +431,8 @@ export function ControlPanel({
                   }
                   className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition ${
                     poster.fitMode === 'contain'
-                      ? 'bg-neutral-900 text-white'
-                      : 'text-neutral-600'
+                      ? 'bg-gradient-to-r from-orange-400 to-rose-500 text-white shadow-xs'
+                      : 'text-slate-600'
                   }`}
                 >
                   完整保留不切割 (Contain)
@@ -440,14 +440,14 @@ export function ControlPanel({
               </div>
 
               {poster.aspectRatio === '9:16' && (
-                <label className="inline-flex items-center gap-1.5 text-[11px] font-medium text-neutral-700 bg-white px-2.5 py-1 rounded-full border border-neutral-200 cursor-pointer">
+                <label className="inline-flex items-center gap-1.5 text-[11px] font-medium text-rose-700 bg-rose-50/80 px-2.5 py-1 rounded-full border border-rose-100 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={poster.showSafeArea}
                     onChange={(e) =>
                       onChangePoster({ ...poster, showSafeArea: e.target.checked })
                     }
-                    className="accent-neutral-900 rounded"
+                    className="accent-rose-500 rounded"
                   />
                   <span>安全區虛線框</span>
                 </label>
@@ -532,8 +532,8 @@ export function ControlPanel({
                     }
                     className={`shrink-0 px-3 py-1 rounded-full text-xs font-medium transition ${
                       active
-                        ? 'bg-neutral-900 text-white'
-                        : 'bg-white text-neutral-600 border border-neutral-200'
+                        ? 'bg-gradient-to-r from-orange-400 via-rose-500 to-fuchsia-500 text-white shadow-xs shadow-rose-300/40'
+                        : 'bg-white/80 text-slate-600 border border-rose-100'
                     }`}
                   >
                     {opt.label}

@@ -129,8 +129,8 @@ export function PreviewArea({
   if (photos.length === 0) {
     return (
       <main
-        className={`flex-1 min-h-0 flex items-center justify-center p-6 bg-neutral-50 transition ${
-          isDraggingFile ? 'bg-neutral-100' : ''
+        className={`relative flex-1 min-h-0 flex items-center justify-center p-6 transition ${
+          isDraggingFile ? 'bg-rose-100/40' : ''
         }`}
         onDragOver={(e) => {
           e.preventDefault();
@@ -145,7 +145,7 @@ export function PreviewArea({
           }
         }}
       >
-        <label className="relative w-full max-w-xs aspect-[4/3] rounded-3xl border-2 border-dashed border-neutral-300 bg-white hover:border-neutral-400 active:scale-[0.98] transition flex flex-col items-center justify-center gap-3 p-6 shadow-xs cursor-pointer">
+        <label className="relative w-full max-w-xs aspect-[4/3] rounded-3xl border-2 border-dashed border-rose-200 bg-white/80 backdrop-blur-md hover:border-rose-300 active:scale-[0.98] transition flex flex-col items-center justify-center gap-3 p-6 shadow-lg shadow-rose-200/30 cursor-pointer">
           <input
             type="file"
             accept="image/*"
@@ -159,18 +159,18 @@ export function PreviewArea({
               }
             }}
           />
-          <div className="w-14 h-14 rounded-2xl bg-neutral-100 flex items-center justify-center text-neutral-700">
+          <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-orange-100 via-rose-100 to-violet-100 flex items-center justify-center text-rose-500 shadow-inner">
             <IconImagePlus className="w-7 h-7" />
           </div>
           <div className="text-center">
-            <p className="text-sm font-semibold text-neutral-900">
+            <p className="text-sm font-bold text-slate-800">
               {isLoadingPhotos ? '正在載入圖片...' : '選擇圖片開始拼貼'}
             </p>
-            <p className="text-xs text-neutral-400 mt-1">
+            <p className="text-xs text-slate-400 mt-1">
               支援長截圖拼接、宮格分拆、海報邊框與自由拼貼
             </p>
           </div>
-          <span className="mt-1 px-4 py-1.5 rounded-full bg-neutral-900 text-white text-xs font-medium">
+          <span className="mt-1 px-5 py-2 rounded-full bg-gradient-to-r from-orange-400 via-rose-500 to-fuchsia-500 text-white text-xs font-semibold shadow-md shadow-rose-500/25">
             {isLoadingPhotos ? '請稍候...' : '從相簿選取（可多選）'}
           </span>
         </label>
@@ -434,10 +434,10 @@ export function PreviewArea({
   })();
 
   return (
-    <main className="relative flex-1 min-h-0 bg-neutral-100/80 flex flex-col items-center justify-center overflow-hidden">
+    <main className="relative flex-1 min-h-0 flex flex-col items-center justify-center overflow-hidden">
       {/* Split mode top badge */}
       {isSplitMode && (
-        <div className="absolute top-2.5 left-1/2 -translate-x-1/2 z-10 px-3 py-1 rounded-full bg-black/65 text-white text-[11px] font-medium backdrop-blur-xs pointer-events-none">
+        <div className="absolute top-2.5 left-1/2 -translate-x-1/2 z-10 px-3 py-1 rounded-full bg-rose-500/90 text-white text-[11px] font-medium shadow-sm shadow-rose-300/50 backdrop-blur-xs pointer-events-none">
           拆分輸出：第 {safeActiveSlide + 1} / {canvases.length} 張（左右滑動檢視）
         </div>
       )}

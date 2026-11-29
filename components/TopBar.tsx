@@ -28,12 +28,12 @@ export function TopBar({
   onExport,
 }: TopBarProps) {
   return (
-    <header className="shrink-0 h-13 px-3 bg-white border-b border-neutral-200/80 flex items-center justify-between gap-2 z-20">
+    <header className="shrink-0 h-13 px-3.5 bg-white/75 backdrop-blur-md border-b border-rose-100/80 shadow-xs shadow-rose-200/20 flex items-center justify-between gap-2 z-20">
       <div className="flex items-center gap-1.5">
         {hasPhotos ? (
           <>
-            <label className="relative inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-medium text-neutral-700 bg-neutral-100 hover:bg-neutral-200/80 active:scale-95 transition cursor-pointer">
-              <IconRefresh className="w-3.5 h-3.5" />
+            <label className="relative inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-medium text-slate-700 bg-rose-50/90 border border-rose-100 hover:bg-rose-100/80 active:scale-95 transition cursor-pointer">
+              <IconRefresh className="w-3.5 h-3.5 text-rose-500" />
               <span>重選</span>
               <input
                 type="file"
@@ -49,8 +49,8 @@ export function TopBar({
                 }}
               />
             </label>
-            <label className="relative inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-medium text-neutral-700 bg-neutral-100 hover:bg-neutral-200/80 active:scale-95 transition cursor-pointer">
-              <IconImagePlus className="w-3.5 h-3.5" />
+            <label className="relative inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-medium text-slate-700 bg-violet-50/90 border border-violet-100 hover:bg-violet-100/80 active:scale-95 transition cursor-pointer">
+              <IconImagePlus className="w-3.5 h-3.5 text-violet-500" />
               <span>新增圖片</span>
               <input
                 type="file"
@@ -66,17 +66,14 @@ export function TopBar({
                 }}
               />
             </label>
-            <span className="hidden sm:inline-block ml-1 text-xs text-neutral-400">
+            <span className="hidden sm:inline-block ml-1 text-xs text-slate-400">
               {photoCount} 張
             </span>
           </>
         ) : (
           <div className="flex items-center gap-2">
-            <span className="text-sm font-semibold tracking-tight text-neutral-900">
-              長圖拼貼
-            </span>
-            <span className="text-[11px] px-2 py-0.5 rounded-full bg-neutral-100 text-neutral-500">
-              純前端高畫質
+            <span className="text-base font-bold tracking-tight bg-gradient-to-r from-orange-500 via-rose-500 to-violet-600 bg-clip-text text-transparent">
+              小蔡の拼貼空間
             </span>
           </div>
         )}
@@ -84,14 +81,14 @@ export function TopBar({
 
       <div className="flex items-center gap-1.5">
         {hasPhotos && (
-          <div className="inline-flex items-center bg-neutral-100 rounded-full p-0.5">
+          <div className="inline-flex items-center bg-rose-50/80 border border-rose-100/80 rounded-full p-0.5">
             <button
               type="button"
               onClick={() => onChangeExportFormat('jpeg')}
               className={`px-2 py-1 rounded-full text-[11px] font-medium transition ${
                 exportFormat === 'jpeg'
-                  ? 'bg-white text-neutral-900 shadow-2xs'
-                  : 'text-neutral-500'
+                  ? 'bg-white text-rose-600 shadow-2xs'
+                  : 'text-slate-500'
               }`}
               title="高品質 JPG (0.92)"
             >
@@ -102,8 +99,8 @@ export function TopBar({
               onClick={() => onChangeExportFormat('png')}
               className={`px-2 py-1 rounded-full text-[11px] font-medium transition ${
                 exportFormat === 'png'
-                  ? 'bg-white text-neutral-900 shadow-2xs'
-                  : 'text-neutral-500'
+                  ? 'bg-white text-rose-600 shadow-2xs'
+                  : 'text-slate-500'
               }`}
               title="無損 PNG"
             >
@@ -116,7 +113,7 @@ export function TopBar({
           type="button"
           disabled={!hasPhotos || isExporting}
           onClick={onExport}
-          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-neutral-900 text-white shadow-sm hover:bg-neutral-800 active:scale-95 disabled:opacity-35 disabled:pointer-events-none transition"
+          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-gradient-to-r from-orange-400 via-rose-500 to-fuchsia-500 text-white shadow-md shadow-rose-500/25 hover:brightness-105 active:scale-95 disabled:opacity-40 disabled:pointer-events-none transition"
         >
           <IconDownload className="w-3.5 h-3.5" />
           <span>
