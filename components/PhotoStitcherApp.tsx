@@ -396,10 +396,24 @@ export function PhotoStitcherApp() {
     }
   }, [handleFilesSelected, handleImportFromClipboard, showToast]);
 
+  // 「海報邊框」不是獨立版型，而是套在一般版型（直拼／橫拼／宮格／自由）上的外框設定，
+  // 記住最近一次使用的一般版型，供從社群模板切回海報邊框時還原。
+  const lastLayoutModeRef = useRef<MainRenderMode>('vertical');
+
   const handleChangeTab = (tab: TabMode) => {
     setActiveTab(tab);
-    if (tab !== 'poster') {
-      setMainMode(tab);
+    if (tab === 'poster') {
+      // renderSocial 完全不讀 poster 設定：若從社群模板切過來，mainMode 會卡在
+      // 'social'，預覽永遠停在社群模板、海報的邊框／圓角／背景／比例調整全數無效，
+      // 匯出也會存成社群模板。先回到上一個一般版型，海報外框才有版型可以套用。
+      if (mainMode === 'social') {
+        setMainMode(lastLayoutModeRef.current);
+      }
+      return;
+    }
+    setMainMode(tab);
+    if (tab !== 'social') {
+      lastLayoutModeRef.current = tab;
     }
   };
 
