@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BottomTabs } from '@/components/BottomTabs';
 import { ControlPanel } from '@/components/ControlPanel';
+import { ConvertWorkspace } from '@/components/ConvertWorkspace';
 import { PreviewArea } from '@/components/PreviewArea';
 import { ShortcutModal } from '@/components/ShortcutModal';
 import { ThumbnailStrip } from '@/components/ThumbnailStrip';
@@ -13,6 +14,7 @@ import {
   RenderResult,
 } from '@/lib/canvasRenderer';
 import { getLayoutsForCount } from '@/lib/gridLayouts';
+import { convertImageFile, isConvertibleFile, isHeifFile } from '@/lib/imageConvert';
 import { consumeSharedFiles } from '@/lib/shareStorage';
 import {
   DEFAULT_SOCIAL_DATE,
@@ -23,6 +25,7 @@ import {
   ExportFormat,
   FreeLayer,
   GridLayout,
+  HomeMode,
   HorizontalSettings,
   MainRenderMode,
   PhotoItem,
@@ -33,7 +36,19 @@ import {
   VerticalSettings,
 } from '@/types/collage';
 
-function loadImageFile(file: File): Promise<PhotoItem> {
+async function loadImageFile(sourceFile: File): Promise<PhotoItem> {
+  // HEIC/HEIF photos (e.g. from iPhone) cannot be decoded by every browser;
+  // convert them to JPEG in the background first so they load like any photo.
+  let file = sourceFile;
+  if (isHeifFile(sourceFile)) {
+    const { blob } = await convertImageFile(sourceFile, {
+      format: 'jpeg',
+      quality: 0.92,
+      maxWidth: null,
+    });
+    const baseName = sourceFile.name.replace(/\.[^.]+$/, '') || 'photo';
+    file = new File([blob], `${baseName}.jpg`, { type: 'image/jpeg' });
+  }
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
     const img = new Image();
@@ -149,6 +164,11 @@ export function PhotoStitcherApp() {
   const [isLoadingPhotos, setIsLoadingPhotos] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
+  // Home screen mode: 'collage' enters the editor, 'convert' opens the batch converter
+  const [homeMode, setHomeMode] = useState<HomeMode>('collage');
+  const [converterFiles, setConverterFiles] = useState<File[]>([]);
+  const [converterOpen, setConverterOpen] = useState(false);
+
   const toastTimerRef = useRef<number | null>(null);
 
   const showToast = useCallback((msg: string) => {
@@ -187,7 +207,7 @@ export function PhotoStitcherApp() {
   const handleFilesSelected = useCallback(
     async (fileList: File[], mode: 'replace' | 'append') => {
       const imageFiles = fileList.filter(
-        (f) => !f.type || f.type.startsWith('image/')
+        (f) => !f.type || f.type.startsWith('image/') || isHeifFile(f)
       );
       if (imageFiles.length === 0) {
         showToast('未偵測到支援的圖片格式');
@@ -232,6 +252,35 @@ export function PhotoStitcherApp() {
       }
     },
     [showToast]
+  );
+
+  // Home screen intake: route picked files by the selected home mode
+  const handleHomePickFiles = useCallback(
+    (files: File[]) => {
+      if (homeMode === 'convert') {
+        const convertible = files.filter(isConvertibleFile);
+        if (convertible.length === 0) {
+          showToast('未偵測到支援的圖片格式');
+          return;
+        }
+        setConverterFiles(convertible);
+        setConverterOpen(true);
+        return;
+      }
+      void handleFilesSelected(files, 'replace');
+    },
+    [homeMode, handleFilesSelected, showToast]
+  );
+
+  const handleDropFiles = useCallback(
+    (files: File[]) => {
+      if (photosRef.current.length === 0) {
+        handleHomePickFiles(files);
+      } else {
+        void handleFilesSelected(files, 'append');
+      }
+    },
+    [handleFilesSelected, handleHomePickFiles]
   );
 
   // Global paste listener for multi-image paste
@@ -490,6 +539,18 @@ export function PhotoStitcherApp() {
       <div className="pointer-events-none absolute -top-24 -left-24 w-72 h-72 rounded-full bg-orange-200/35 blur-3xl" />
       <div className="pointer-events-none absolute top-1/3 -right-24 w-72 h-72 rounded-full bg-violet-200/35 blur-3xl" />
       <div className="pointer-events-none absolute -bottom-24 left-1/4 w-80 h-80 rounded-full bg-rose-200/30 blur-3xl" />
+      {converterOpen ? (
+        <ConvertWorkspace
+          initialFiles={converterFiles}
+          onBackHome={() => setConverterOpen(false)}
+          onSendToEditor={(files) => {
+            setConverterOpen(false);
+            void handleFilesSelected(files, 'replace');
+          }}
+          showToast={showToast}
+        />
+      ) : (
+        <>
       <TopBar
         hasPhotos={photos.length > 0}
         photoCount={photos.length}
@@ -523,12 +584,12 @@ export function PhotoStitcherApp() {
         onChangeFreeLayer={handleChangeFreeLayer}
         isLoadingPhotos={isLoadingPhotos}
         isFromShortcut={showShortcutFallback}
+        homeMode={homeMode}
+        onChangeHomeMode={setHomeMode}
         onImportFromClipboard={() => void handleImportFromClipboard(false)}
         onOpenShortcutModal={() => setIsShortcutModalOpen(true)}
-        onPickFiles={(files) => void handleFilesSelected(files, 'replace')}
-        onDropFiles={(files) =>
-          void handleFilesSelected(files, photos.length > 0 ? 'append' : 'replace')
-        }
+        onPickFiles={handleHomePickFiles}
+        onDropFiles={handleDropFiles}
       />
 
       {photos.length > 0 && (
@@ -569,6 +630,8 @@ export function PhotoStitcherApp() {
           />
 
           <BottomTabs activeTab={activeTab} onChangeTab={handleChangeTab} />
+        </>
+      )}
         </>
       )}
 

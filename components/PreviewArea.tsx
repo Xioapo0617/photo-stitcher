@@ -7,6 +7,7 @@ import {
   AspectRatio,
   CellTransform,
   FreeLayer,
+  HomeMode,
   MainRenderMode,
   PhotoItem,
 } from '@/types/collage';
@@ -31,6 +32,8 @@ interface PreviewAreaProps {
   onChangeFreeLayer: (photoId: string, patch: Partial<FreeLayer>) => void;
   isLoadingPhotos: boolean;
   isFromShortcut: boolean;
+  homeMode: HomeMode;
+  onChangeHomeMode: (mode: HomeMode) => void;
   onImportFromClipboard: () => void;
   onOpenShortcutModal: () => void;
   onPickFiles: (files: File[]) => void;
@@ -90,6 +93,8 @@ export function PreviewArea({
   onChangeFreeLayer,
   isLoadingPhotos,
   isFromShortcut,
+  homeMode,
+  onChangeHomeMode,
   onImportFromClipboard,
   onOpenShortcutModal,
   onPickFiles,
@@ -171,7 +176,7 @@ export function PreviewArea({
           <label className="relative w-full aspect-[4/3] rounded-3xl border-2 border-dashed border-rose-200 bg-white/80 backdrop-blur-md hover:border-rose-300 active:scale-[0.98] transition flex flex-col items-center justify-center gap-3 p-6 shadow-lg shadow-rose-200/30 cursor-pointer">
             <input
               type="file"
-              accept="image/*"
+              accept="image/*,.heic,.heif"
               multiple
               className="sr-only"
               onChange={(e) => {
@@ -187,16 +192,48 @@ export function PreviewArea({
             </div>
             <div className="text-center">
               <p className="text-sm font-bold text-slate-800">
-                {isLoadingPhotos ? '正在載入圖片...' : '選擇圖片開始拼貼'}
+                {isLoadingPhotos
+                  ? '正在載入圖片...'
+                  : homeMode === 'convert'
+                    ? '選擇圖片開始轉檔'
+                    : '選擇圖片開始拼貼'}
               </p>
               <p className="text-xs text-slate-400 mt-1">
-                支援長截圖拼接、宮格分拆、社群模板、海報邊框與自由拼貼（可直接貼上）
+                {homeMode === 'convert'
+                  ? '支援 HEIC / HEIF / PNG / WebP 批次轉成 JPG 或 PNG'
+                  : '支援長截圖拼接、宮格分拆、社群模板、海報邊框與自由拼貼（可直接貼上）'}
               </p>
             </div>
             <span className="mt-1 px-5 py-2 rounded-full bg-gradient-to-r from-orange-400 via-rose-500 to-fuchsia-500 text-white text-xs font-semibold shadow-md shadow-rose-500/25">
               {isLoadingPhotos ? '請稍候...' : '從相簿選取（可多選）'}
             </span>
           </label>
+
+          {/* Home mode toggle: collage editor vs. HEIF batch converter */}
+          <div className="w-full p-1 rounded-full bg-white/80 backdrop-blur-md border border-rose-100 shadow-sm shadow-rose-200/20 flex">
+            <button
+              type="button"
+              onClick={() => onChangeHomeMode('collage')}
+              className={`flex-1 h-9 px-3 rounded-full text-xs font-semibold transition whitespace-nowrap ${
+                homeMode === 'collage'
+                  ? 'bg-gradient-to-r from-orange-400 via-rose-500 to-fuchsia-500 text-white shadow-md shadow-rose-500/25'
+                  : 'text-slate-500'
+              }`}
+            >
+              拼貼排版
+            </button>
+            <button
+              type="button"
+              onClick={() => onChangeHomeMode('convert')}
+              className={`flex-1 h-9 px-3 rounded-full text-xs font-semibold transition whitespace-nowrap ${
+                homeMode === 'convert'
+                  ? 'bg-gradient-to-r from-orange-400 via-rose-500 to-fuchsia-500 text-white shadow-md shadow-rose-500/25'
+                  : 'text-slate-500'
+              }`}
+            >
+              HEIF 轉 JPG 轉檔
+            </button>
+          </div>
 
           <button
             type="button"

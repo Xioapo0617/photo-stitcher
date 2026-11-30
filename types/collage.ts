@@ -1,5 +1,8 @@
 export type TabMode = 'vertical' | 'horizontal' | 'grid' | 'social' | 'poster' | 'free';
 
+/** Home screen mode: collage editor intake vs. HEIF batch converter intake */
+export type HomeMode = 'collage' | 'convert';
+
 export type MainRenderMode = 'vertical' | 'horizontal' | 'grid' | 'social' | 'free';
 
 export type SocialTemplateId = 'photo-dump' | 'magazine' | 'film-roll' | 'recap-grid';
