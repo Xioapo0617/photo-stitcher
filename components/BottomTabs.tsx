@@ -6,6 +6,7 @@ import {
   IconFree,
   IconGrid,
   IconHorizontal,
+  IconSparkles,
   IconVertical,
 } from '@/components/Icons';
 import { TabMode } from '@/types/collage';
@@ -23,13 +24,14 @@ const TABS: Array<{
   { id: 'vertical', label: '直拼', Icon: IconVertical },
   { id: 'horizontal', label: '橫拼', Icon: IconHorizontal },
   { id: 'grid', label: '宮格', Icon: IconGrid },
+  { id: 'social', label: '社群模板', Icon: IconSparkles },
   { id: 'poster', label: '海報邊框', Icon: IconFrame },
   { id: 'free', label: '自由拼貼', Icon: IconFree },
 ];
 
 export function BottomTabs({ activeTab, onChangeTab }: BottomTabsProps) {
   return (
-    <nav className="shrink-0 bg-white/80 backdrop-blur-md border-t border-rose-100/80 px-2 pt-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))] grid grid-cols-5 gap-1 z-20">
+    <nav className="shrink-0 bg-white/80 backdrop-blur-md border-t border-rose-100/80 px-2 pt-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))] grid grid-cols-6 gap-1 z-20">
       {TABS.map(({ id, label, Icon }) => {
         const isActive = activeTab === id;
         return (

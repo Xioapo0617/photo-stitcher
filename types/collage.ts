@@ -1,6 +1,19 @@
-export type TabMode = 'vertical' | 'horizontal' | 'grid' | 'poster' | 'free';
+export type TabMode = 'vertical' | 'horizontal' | 'grid' | 'social' | 'poster' | 'free';
 
-export type MainRenderMode = 'vertical' | 'horizontal' | 'grid' | 'free';
+export type MainRenderMode = 'vertical' | 'horizontal' | 'grid' | 'social' | 'free';
+
+export type SocialTemplateId = 'photo-dump' | 'magazine' | 'film-roll' | 'recap-grid';
+
+export type SocialRatio = '9:16' | '4:5';
+
+export interface SocialSettings {
+  templateId: SocialTemplateId;
+  ratio: SocialRatio;
+  title: string;
+  dateText: string;
+  /** 0 = default order & preset angles; any other value seeds the shuffle (angles, tape colors, photo order) */
+  shuffleSeed: number;
+}
 
 export type AspectRatio = 'auto' | '4:5' | '3:4' | '9:16' | '1:1';
 

@@ -3,6 +3,7 @@
 import React from 'react';
 import { IconLayersDown, IconLayersUp } from '@/components/Icons';
 import { BACKGROUND_PRESETS } from '@/lib/backgrounds';
+import { SOCIAL_TEMPLATES } from '@/lib/socialTemplates';
 import {
   AspectRatio,
   CellTransform,
@@ -10,6 +11,8 @@ import {
   GridLayout,
   HorizontalSettings,
   PosterSettings,
+  SocialSettings,
+  SocialTemplateId,
   TabMode,
   VerticalSettings,
 } from '@/types/collage';
@@ -31,6 +34,9 @@ interface ControlPanelProps {
   selectedFreeLayer: FreeLayer | null;
   onChangeFreeLayer: (photoId: string, patch: Partial<FreeLayer>) => void;
   onMoveFreeLayerOrder: (photoId: string, dir: 'up' | 'down') => void;
+  social: SocialSettings;
+  onChangeSocial: (next: SocialSettings) => void;
+  photoCount: number;
 }
 
 const GAP_COLORS = [
@@ -114,6 +120,82 @@ function GridLayoutThumb({ layout, active }: { layout: GridLayout; active: boole
   );
 }
 
+function SocialTemplateThumb({
+  id,
+  active,
+}: {
+  id: SocialTemplateId;
+  active: boolean;
+}) {
+  const photo = active ? '#F43F5E' : '#C6C2D4';
+  const photoAlt = active ? '#FB7185' : '#D8D4E4';
+  return (
+    <svg viewBox="0 0 48 60" className="w-10 h-[3.25rem]">
+      {id === 'photo-dump' && (
+        <>
+          <rect x="0" y="0" width="48" height="60" rx="4" fill="#EDEBE7" />
+          <path d="M12 0v60M24 0v60M36 0v60M0 15h48M0 30h48M0 45h48" stroke="#D8D4CC" strokeWidth="0.7" />
+          <g transform="rotate(-6 16 20)">
+            <rect x="6" y="8" width="20" height="25" rx="1.5" fill="#FFFFFF" stroke="#E2DFD8" />
+            <rect x="8.5" y="10.5" width="15" height="15" fill={photo} />
+          </g>
+          <g transform="rotate(5 33 38)">
+            <rect x="23" y="26" width="20" height="25" rx="1.5" fill="#FFFFFF" stroke="#E2DFD8" />
+            <rect x="25.5" y="28.5" width="15" height="15" fill={photoAlt} />
+          </g>
+          <rect x="10" y="5" width="11" height="3.4" rx="1" fill="#F6C6D8" opacity="0.9" transform="rotate(-18 15 7)" />
+        </>
+      )}
+      {id === 'magazine' && (
+        <>
+          <rect x="0" y="0" width="48" height="60" rx="4" fill="#F7F3EC" />
+          <rect x="19" y="5" width="10" height="1.8" fill="#C9BFAE" />
+          <rect x="11" y="9" width="26" height="4" rx="1" fill="#2B2622" />
+          <rect x="20" y="15.5" width="8" height="1.4" fill="#C9BFAE" />
+          <rect x="5" y="20" width="38" height="17" rx="2.5" fill={photo} />
+          <rect x="5" y="40" width="18" height="15" rx="2.5" fill={photoAlt} />
+          <rect x="25" y="40" width="18" height="15" rx="2.5" fill={photo} opacity="0.65" />
+        </>
+      )}
+      {id === 'film-roll' && (
+        <>
+          <rect x="0" y="0" width="48" height="60" rx="4" fill="#17181C" />
+          {[6, 15, 24, 33].map((x) => (
+            <rect key={`t${x}`} x={x} y="4" width="5" height="3.6" rx="1" fill="#E9E5DA" />
+          ))}
+          {[6, 15, 24, 33].map((x) => (
+            <rect key={`b${x}`} x={x} y="52.4" width="5" height="3.6" rx="1" fill="#E9E5DA" />
+          ))}
+          <rect x="9" y="13" width="30" height="15" rx="1" fill={photo} />
+          <rect x="9" y="32" width="30" height="15" rx="1" fill={photoAlt} />
+          <rect x="30" y="41" width="7" height="2.4" fill="#FF5C1C" />
+        </>
+      )}
+      {id === 'recap-grid' && (
+        <>
+          <rect x="0" y="0" width="48" height="60" rx="4" fill="#FBFAF6" />
+          <rect x="5" y="5" width="17" height="5" rx="2.5" fill="#F43F5E" />
+          <rect x="5" y="13" width="22" height="4.4" rx="1" fill="#1C1917" />
+          <rect x="5" y="20" width="38" height="1" fill="#DDD8CE" />
+          {[0, 1, 2].map((c) =>
+            [0, 1].map((r) => (
+              <rect
+                key={`${c}-${r}`}
+                x={5 + c * 13}
+                y={24 + r * 16}
+                width="12"
+                height="14"
+                rx="2.5"
+                fill={(c + r) % 2 === 0 ? photo : photoAlt}
+              />
+            ))
+          )}
+        </>
+      )}
+    </svg>
+  );
+}
+
 export function ControlPanel({
   activeTab,
   vertical,
@@ -131,6 +213,9 @@ export function ControlPanel({
   selectedFreeLayer,
   onChangeFreeLayer,
   onMoveFreeLayerOrder,
+  social,
+  onChangeSocial,
+  photoCount,
 }: ControlPanelProps) {
   return (
     <div className="shrink-0 bg-white/75 backdrop-blur-md border-t border-rose-100/80 shadow-sm shadow-rose-200/30 px-3.5 py-2.5 max-h-44 overflow-y-auto">
@@ -421,6 +506,128 @@ export function ControlPanel({
               提示：直接拖曳預覽中的格子可微調構圖，雙指捏合或點擊格子可縮放
             </p>
           )}
+        </div>
+      )}
+
+      {activeTab === 'social' && (
+        <div className="flex flex-col gap-2.5">
+          {/* Template picker */}
+          <div className="flex items-start gap-2 overflow-x-auto no-scrollbar pb-0.5">
+            {SOCIAL_TEMPLATES.map((t) => {
+              const active = social.templateId === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => onChangeSocial({ ...social, templateId: t.id })}
+                  className={`shrink-0 px-2.5 py-1.5 rounded-2xl border flex flex-col items-center gap-1 transition ${
+                    active
+                      ? 'bg-rose-50/90 border-rose-400 shadow-xs shadow-rose-200/50'
+                      : 'bg-white/70 border-rose-100 hover:bg-white'
+                  }`}
+                >
+                  <SocialTemplateThumb id={t.id} active={active} />
+                  <span
+                    className={`text-[11px] whitespace-nowrap ${
+                      active ? 'font-semibold text-rose-600' : 'text-slate-500'
+                    }`}
+                  >
+                    {t.name}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Aspect ratio toggle */}
+          <div className="inline-flex items-center bg-rose-50/80 rounded-full p-0.5 border border-rose-100 self-start">
+            <button
+              type="button"
+              onClick={() => onChangeSocial({ ...social, ratio: '9:16' })}
+              className={`px-3 py-1 rounded-full text-[11px] font-medium transition ${
+                social.ratio === '9:16'
+                  ? 'bg-gradient-to-r from-orange-400 to-rose-500 text-white shadow-xs shadow-rose-300/40'
+                  : 'text-slate-600'
+              }`}
+            >
+              IG 限動 9:16 · 1080×1920
+            </button>
+            <button
+              type="button"
+              onClick={() => onChangeSocial({ ...social, ratio: '4:5' })}
+              className={`px-3 py-1 rounded-full text-[11px] font-medium transition ${
+                social.ratio === '4:5'
+                  ? 'bg-gradient-to-r from-orange-400 to-rose-500 text-white shadow-xs shadow-rose-300/40'
+                  : 'text-slate-600'
+              }`}
+            >
+              IG 貼文 4:5 · 1080×1350
+            </button>
+          </div>
+
+          {/* Title & date inputs */}
+          <div className="flex items-center gap-2">
+            <label className="flex items-center gap-2 flex-1 min-w-0">
+              <span className="shrink-0 text-xs font-medium text-slate-600">
+                主標題
+              </span>
+              <input
+                type="text"
+                value={social.title}
+                onChange={(e) =>
+                  onChangeSocial({ ...social, title: e.target.value })
+                }
+                placeholder="2026 PHOTO DUMP"
+                className="flex-1 min-w-0 bg-white/80 border border-rose-100 rounded-xl px-3 py-1.5 text-xs text-slate-700 outline-none focus:border-rose-300"
+              />
+            </label>
+            <label className="flex items-center gap-2 flex-1 min-w-0">
+              <span className="shrink-0 text-xs font-medium text-slate-600">
+                日期文字
+              </span>
+              <input
+                type="text"
+                value={social.dateText}
+                onChange={(e) =>
+                  onChangeSocial({ ...social, dateText: e.target.value })
+                }
+                placeholder="2026 · NOV"
+                className="flex-1 min-w-0 bg-white/80 border border-rose-100 rounded-xl px-3 py-1.5 text-xs text-slate-700 outline-none focus:border-rose-300"
+              />
+            </label>
+          </div>
+
+          {/* Shuffle + photo count hint */}
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              onClick={() =>
+                onChangeSocial({
+                  ...social,
+                  shuffleSeed: Math.floor(Math.random() * 1_000_000_000) + 1,
+                })
+              }
+              className="px-3 py-1.5 rounded-full bg-gradient-to-r from-orange-400 via-rose-500 to-fuchsia-500 text-white text-[11px] font-semibold shadow-xs shadow-rose-300/40 active:scale-95 transition"
+            >
+              重新洗牌角度／順序
+            </button>
+            {social.shuffleSeed !== 0 && (
+              <button
+                type="button"
+                onClick={() => onChangeSocial({ ...social, shuffleSeed: 0 })}
+                className="px-2.5 py-1.5 rounded-full bg-white/80 border border-rose-100 text-[11px] font-medium text-slate-600 active:scale-95 transition"
+              >
+                回復預設排列
+              </button>
+            )}
+            <span className="text-[11px] text-slate-400">
+              {photoCount > 9
+                ? '照片超過 9 張，模板只會使用前 9 張'
+                : photoCount < 3
+                  ? '社群模板最適合 3–9 張照片'
+                  : '點右上角「儲存」即可匯出上傳 IG'}
+            </span>
+          </div>
         </div>
       )}
 

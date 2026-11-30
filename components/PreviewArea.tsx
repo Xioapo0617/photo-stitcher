@@ -190,7 +190,7 @@ export function PreviewArea({
                 {isLoadingPhotos ? '正在載入圖片...' : '選擇圖片開始拼貼'}
               </p>
               <p className="text-xs text-slate-400 mt-1">
-                支援長截圖拼接、宮格分拆、海報邊框與自由拼貼（可直接貼上）
+                支援長截圖拼接、宮格分拆、社群模板、海報邊框與自由拼貼（可直接貼上）
               </p>
             </div>
             <span className="mt-1 px-5 py-2 rounded-full bg-gradient-to-r from-orange-400 via-rose-500 to-fuchsia-500 text-white text-xs font-semibold shadow-md shadow-rose-500/25">

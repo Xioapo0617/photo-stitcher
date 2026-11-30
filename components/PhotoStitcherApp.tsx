@@ -15,6 +15,10 @@ import {
 import { getLayoutsForCount } from '@/lib/gridLayouts';
 import { consumeSharedFiles } from '@/lib/shareStorage';
 import {
+  DEFAULT_SOCIAL_DATE,
+  DEFAULT_SOCIAL_TITLE,
+} from '@/lib/socialTemplates';
+import {
   CellTransform,
   ExportFormat,
   FreeLayer,
@@ -24,6 +28,7 @@ import {
   PhotoItem,
   PosterSettings,
   RotationDeg,
+  SocialSettings,
   TabMode,
   VerticalSettings,
 } from '@/types/collage';
@@ -106,6 +111,14 @@ export function PhotoStitcherApp() {
     innerGap: 8,
     borderRadius: 0,
     backgroundId: 'white',
+  });
+
+  const [social, setSocial] = useState<SocialSettings>({
+    templateId: 'photo-dump',
+    ratio: '9:16',
+    title: DEFAULT_SOCIAL_TITLE,
+    dateText: DEFAULT_SOCIAL_DATE,
+    shuffleSeed: 0,
   });
 
   const [exportFormat, setExportFormat] = useState<ExportFormat>('jpeg');
@@ -416,6 +429,7 @@ export function PhotoStitcherApp() {
       gridLayout: selectedGridLayout,
       cellTransforms,
       freeLayers,
+      social,
       previewDpr: dpr,
     });
   }, [
@@ -427,6 +441,7 @@ export function PhotoStitcherApp() {
     selectedGridLayout,
     cellTransforms,
     freeLayers,
+    social,
     dpr,
   ]);
 
@@ -445,10 +460,11 @@ export function PhotoStitcherApp() {
         gridLayout: selectedGridLayout,
         cellTransforms,
         freeLayers,
+        social,
       });
       const result = await exportAndSaveCanvases(
         fullRes.canvases,
-        'stitch',
+        mainMode === 'social' ? 'social' : 'stitch',
         exportFormat
       );
       if (result.method !== 'cancelled') {
@@ -492,8 +508,8 @@ export function PhotoStitcherApp() {
         mainMode={mainMode}
         canvases={previewResult.canvases}
         cellRects={previewResult.cellRects}
-        aspectRatio={poster.aspectRatio}
-        showSafeArea={poster.showSafeArea}
+        aspectRatio={mainMode === 'social' ? 'auto' : poster.aspectRatio}
+        showSafeArea={mainMode === 'social' ? false : poster.showSafeArea}
         selectedPhotoId={selectedPhotoId}
         verticalPreviewMode={vertical.previewMode}
         verticalZoomPct={vertical.previewZoomPct}
@@ -547,6 +563,9 @@ export function PhotoStitcherApp() {
             selectedFreeLayer={selectedFreeLayer}
             onChangeFreeLayer={handleChangeFreeLayer}
             onMoveFreeLayerOrder={handleMoveFreeLayerOrder}
+            social={social}
+            onChangeSocial={setSocial}
+            photoCount={photos.length}
           />
 
           <BottomTabs activeTab={activeTab} onChangeTab={handleChangeTab} />

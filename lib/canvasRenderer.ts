@@ -10,6 +10,7 @@ import {
   MainRenderMode,
   PhotoItem,
   PosterSettings,
+  SocialSettings,
   VerticalSettings,
 } from '@/types/collage';
 
@@ -228,6 +229,7 @@ export interface RenderParams {
   gridLayout: GridLayout;
   cellTransforms: Record<string, CellTransform>;
   freeLayers: FreeLayer[];
+  social: SocialSettings;
   /** If provided, renders at Retina-aware preview resolution; omit for full-res export */
   previewDpr?: number;
 }
@@ -245,6 +247,8 @@ export function renderCollage(params: RenderParams): RenderResult {
       return renderHorizontal(params);
     case 'grid':
       return renderGrid(params);
+    case 'social':
+      return renderSocial(params);
     case 'free':
       return renderFree(params);
   }
@@ -661,6 +665,492 @@ function renderFree(params: RenderParams): RenderResult {
 
   ctx.restore();
   return { canvases: [canvas], cellRects: [[]] };
+}
+
+/* ------------------------------------------------------------------ */
+/* Social templates （社群模板）                                        */
+/* One shared painter per template: the preview and the exported file  */
+/* run the exact same code at the 1080px logical size, so what the     */
+/* user sees is byte-for-byte the layout that gets saved. All artwork  */
+/* is drawn with Canvas primitives — no external image assets.         */
+/* ------------------------------------------------------------------ */
+
+function mulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function getSocialOrder(count: number, seed: number): number[] {
+  const order = Array.from({ length: count }, (_, i) => i);
+  if (seed === 0 || count <= 1) return order;
+  const rng = mulberry32(seed * 7919 + 13);
+  for (let i = count - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    const tmp = order[i];
+    order[i] = order[j];
+    order[j] = tmp;
+  }
+  return order;
+}
+
+function fitFontSize(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number,
+  baseSize: number,
+  fontForSize: (size: number) => string
+): number {
+  let size = baseSize;
+  ctx.font = fontForSize(size);
+  while (size > 18 && ctx.measureText(text).width > maxWidth) {
+    size -= 4;
+    ctx.font = fontForSize(size);
+  }
+  return size;
+}
+
+function paintGridPaper(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  baseColor: string,
+  step: number,
+  strokeColor: string
+): void {
+  ctx.fillStyle = baseColor;
+  ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = strokeColor;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let x = step; x < w; x += step) {
+    ctx.moveTo(x + 0.5, 0);
+    ctx.lineTo(x + 0.5, h);
+  }
+  for (let y = step; y < h; y += step) {
+    ctx.moveTo(0, y + 0.5);
+    ctx.lineTo(w, y + 0.5);
+  }
+  ctx.stroke();
+}
+
+function renderSocial(params: RenderParams): RenderResult {
+  const { photos, social, previewDpr } = params;
+  const dims = getSocialPresetDimensions(social.ratio) ?? {
+    width: 1080,
+    height: 1920,
+  };
+  const W = dims.width;
+  const H = dims.height;
+
+  const used = photos.slice(0, 9);
+  const ordered = getSocialOrder(used.length, social.shuffleSeed).map(
+    (i) => used[i]
+  );
+  const rng = mulberry32(
+    social.shuffleSeed === 0 ? 20261130 : social.shuffleSeed * 104729 + 7
+  );
+
+  const { canvas, scaleFactor } = createSizedCanvas(W, H, previewDpr);
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return { canvases: [canvas], cellRects: [[]] };
+
+  ctx.save();
+  configureHighQualityContext(ctx);
+  ctx.scale(scaleFactor, scaleFactor);
+
+  switch (social.templateId) {
+    case 'magazine':
+      paintMagazine(ctx, ordered, W, H, social);
+      break;
+    case 'film-roll':
+      paintFilmRoll(ctx, ordered, W, H, social);
+      break;
+    case 'recap-grid':
+      paintRecapGrid(ctx, ordered, W, H, social);
+      break;
+    case 'photo-dump':
+    default:
+      paintPhotoDump(ctx, ordered, W, H, social, rng);
+      break;
+  }
+
+  ctx.restore();
+  return { canvases: [canvas], cellRects: [[]] };
+}
+
+/* ---- 拍立得微傾 Photo Dump ---- */
+
+const TAPE_COLORS = [
+  '#F6C6D8',
+  '#FBE3A7',
+  '#BDE8C9',
+  '#BCD7F7',
+  '#DED6F7',
+  '#FBD0C0',
+];
+
+function drawPolaroid(
+  ctx: CanvasRenderingContext2D,
+  photo: PhotoItem,
+  cx: number,
+  cy: number,
+  frameW: number,
+  frameH: number,
+  angleDeg: number,
+  tapeColor: string | null,
+  tapeSide: 1 | -1,
+  rng: () => number
+): void {
+  const side = frameW * 0.055;
+  const top = frameW * 0.055;
+  const bottom = frameW * 0.215;
+  const photoW = frameW - side * 2;
+  const photoH = frameH - top - bottom;
+
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate((angleDeg * Math.PI) / 180);
+
+  ctx.shadowColor = 'rgba(30, 27, 40, 0.22)';
+  ctx.shadowBlur = 34;
+  ctx.shadowOffsetY = 12;
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(-frameW / 2, -frameH / 2, frameW, frameH);
+  ctx.shadowColor = 'transparent';
+  ctx.shadowBlur = 0;
+  ctx.shadowOffsetY = 0;
+
+  drawPhotoInRect(
+    ctx,
+    photo,
+    -frameW / 2 + side,
+    -frameH / 2 + top,
+    photoW,
+    photoH,
+    2,
+    'cover'
+  );
+
+  if (tapeColor) {
+    ctx.save();
+    const tapeLen = frameW * 0.36;
+    const tapeH = frameW * 0.085;
+    ctx.translate(tapeSide * frameW * 0.29, -frameH / 2 + 2);
+    ctx.rotate(-tapeSide * (0.42 + rng() * 0.22));
+    ctx.globalAlpha = 0.85;
+    ctx.fillStyle = tapeColor;
+    ctx.fillRect(-tapeLen / 2, -tapeH / 2, tapeLen, tapeH);
+    ctx.globalAlpha = 0.35;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(-tapeLen / 2, -tapeH / 2, tapeLen, 2);
+    ctx.restore();
+  }
+
+  ctx.restore();
+}
+
+function paintPhotoDump(
+  ctx: CanvasRenderingContext2D,
+  photos: PhotoItem[],
+  W: number,
+  H: number,
+  social: SocialSettings,
+  rng: () => number
+): void {
+  paintGridPaper(ctx, W, H, '#EDEBE7', 54, 'rgba(60, 60, 70, 0.055)');
+
+  const title = social.title || 'PHOTO DUMP';
+  const titleSize = fitFontSize(ctx, title, W - 128, 56, (s) =>
+    `800 ${s}px system-ui, sans-serif`
+  );
+  ctx.font = `800 ${titleSize}px system-ui, sans-serif`;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = '#3F3F46';
+  ctx.fillText(title, 64, 118);
+
+  ctx.font = '500 30px system-ui, sans-serif';
+  ctx.fillStyle = '#8A8A93';
+  ctx.fillText(social.dateText || '', 66, 166);
+
+  const n = photos.length;
+  const cols = n <= 2 ? Math.max(1, n) : n <= 4 ? 2 : 3;
+  const rows = Math.ceil(n / cols);
+  const areaX = 40;
+  const areaY = 205;
+  const areaW = W - 80;
+  const areaH = H - 205 - 45;
+  const cellW = areaW / cols;
+  const cellH = areaH / rows;
+
+  photos.forEach((photo, i) => {
+    const col = i % cols;
+    const row = Math.floor(i / cols);
+    const angle = rng() * 10 - 5; // -5° ~ +5°
+    const jx = (rng() - 0.5) * cellW * 0.1;
+    const jy = (rng() - 0.5) * cellH * 0.1;
+    const frameW = Math.min(cellW * 1.04, (cellH * 1.02) / 1.27);
+    const frameH = frameW * 1.27;
+    const hasTape = rng() > 0.3;
+    const tapeColor = TAPE_COLORS[Math.floor(rng() * TAPE_COLORS.length)];
+    const tapeSide = (rng() > 0.5 ? 1 : -1) as 1 | -1;
+    drawPolaroid(
+      ctx,
+      photo,
+      areaX + cellW * (col + 0.5) + jx,
+      areaY + cellH * (row + 0.5) + jy,
+      frameW,
+      frameH,
+      angle,
+      hasTape ? tapeColor : null,
+      tapeSide,
+      rng
+    );
+  });
+}
+
+/* ---- 極簡雜誌 Magazine ---- */
+
+const MAGAZINE_LAYOUTS: Record<
+  number,
+  Array<{ h: number; cols: number[] }>
+> = {
+  1: [{ h: 1, cols: [1] }],
+  2: [{ h: 1, cols: [0.5, 0.5] }],
+  3: [
+    { h: 0.52, cols: [1] },
+    { h: 0.48, cols: [0.5, 0.5] },
+  ],
+  4: [
+    { h: 0.56, cols: [0.6, 0.4] },
+    { h: 0.44, cols: [0.4, 0.6] },
+  ],
+  5: [
+    { h: 0.4, cols: [1] },
+    { h: 0.3, cols: [0.5, 0.5] },
+    { h: 0.3, cols: [0.5, 0.5] },
+  ],
+  6: [
+    { h: 0.34, cols: [0.55, 0.45] },
+    { h: 0.33, cols: [0.45, 0.55] },
+    { h: 0.33, cols: [0.5, 0.5] },
+  ],
+  7: [
+    { h: 0.28, cols: [0.5, 0.5] },
+    { h: 0.36, cols: [0.42, 0.58] },
+    { h: 0.36, cols: [0.33, 0.34, 0.33] },
+  ],
+  8: [
+    { h: 0.34, cols: [0.5, 0.5] },
+    { h: 0.33, cols: [0.33, 0.34, 0.33] },
+    { h: 0.33, cols: [0.33, 0.34, 0.33] },
+  ],
+  9: [
+    { h: 0.333, cols: [0.33, 0.34, 0.33] },
+    { h: 0.334, cols: [0.33, 0.34, 0.33] },
+    { h: 0.333, cols: [0.33, 0.34, 0.33] },
+  ],
+};
+
+function paintMagazine(
+  ctx: CanvasRenderingContext2D,
+  photos: PhotoItem[],
+  W: number,
+  H: number,
+  social: SocialSettings
+): void {
+  ctx.fillStyle = '#F7F3EC';
+  ctx.fillRect(0, 0, W, H);
+
+  const centerX = W / 2;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+
+  ctx.font = '600 27px Georgia, "Times New Roman", serif';
+  ctx.fillStyle = '#A79E93';
+  ctx.fillText((social.dateText || '').toUpperCase(), centerX, 96);
+
+  const title = social.title || 'MAGAZINE';
+  const titleSize = fitFontSize(ctx, title, W - 160, 94, (s) =>
+    `600 ${s}px Georgia, "Times New Roman", serif`
+  );
+  ctx.font = `600 ${titleSize}px Georgia, "Times New Roman", serif`;
+  ctx.fillStyle = '#2B2622';
+  ctx.fillText(title, centerX, 208);
+
+  ctx.fillStyle = '#C9BFAE';
+  ctx.fillRect(centerX - 54, 244, 108, 3);
+
+  const areaX = 56;
+  const areaY = 292;
+  const areaW = W - 112;
+  const areaH = H - 292 - 56;
+  const gap = 16;
+  const rowsSpec =
+    MAGAZINE_LAYOUTS[Math.min(9, Math.max(1, photos.length))] ??
+    MAGAZINE_LAYOUTS[3];
+  const totalH = rowsSpec.reduce((acc, r) => acc + r.h, 0);
+
+  let y = areaY;
+  let idx = 0;
+  rowsSpec.forEach((row) => {
+    const rowH = (areaH - gap * (rowsSpec.length - 1)) * (row.h / totalH);
+    const totalW = row.cols.reduce((acc, c) => acc + c, 0);
+    let x = areaX;
+    row.cols.forEach((colFrac) => {
+      const cw = (areaW - gap * (row.cols.length - 1)) * (colFrac / totalW);
+      const photo = photos[idx++];
+      if (photo) {
+        drawPhotoInRect(ctx, photo, x, y, cw, rowH, 20, 'cover');
+      }
+      x += cw + gap;
+    });
+    y += rowH + gap;
+  });
+}
+
+/* ---- 復古底片 Film Roll ---- */
+
+function paintFilmRoll(
+  ctx: CanvasRenderingContext2D,
+  photos: PhotoItem[],
+  W: number,
+  H: number,
+  social: SocialSettings
+): void {
+  ctx.fillStyle = '#131316';
+  ctx.fillRect(0, 0, W, H);
+
+  // Sprocket holes along the top and bottom edges
+  const holeW = 44;
+  const holeH = 30;
+  const holeStep = 78;
+  ctx.fillStyle = '#E9E5DA';
+  for (let x = 40; x + holeW <= W - 40; x += holeStep) {
+    roundedRectPath(ctx, x, 26, holeW, holeH, 7);
+    ctx.fill();
+    roundedRectPath(ctx, x, H - 26 - holeH, holeW, holeH, 7);
+    ctx.fill();
+  }
+
+  ctx.font = '600 25px "Courier New", monospace';
+  ctx.fillStyle = '#9B968A';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillText(
+    `▸▸ ${(social.title || 'FILM ROLL').toUpperCase()} ▸▸`,
+    W / 2,
+    98
+  );
+
+  const areaX = 104;
+  const areaW = W - 208;
+  const areaY = 128;
+  const areaH = H - 256;
+  const n = photos.length;
+  const gap = 30;
+  const frameH = (areaH - gap * (n - 1)) / n;
+
+  photos.forEach((photo, i) => {
+    const y = areaY + i * (frameH + gap);
+
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(areaX - 10, y - 10, areaW + 20, frameH + 20);
+
+    drawPhotoInRect(ctx, photo, areaX, y, areaW, frameH, 2, 'cover');
+
+    // Frame number on the left film margin
+    ctx.font = '700 24px "Courier New", monospace';
+    ctx.fillStyle = '#C8A15A';
+    ctx.textAlign = 'center';
+    ctx.fillText(`${String(i + 1).padStart(2, '0')}A`, 52, y + frameH / 2 + 8);
+
+    // Retro orange-red date stamp on the photo
+    ctx.save();
+    ctx.translate(areaX + areaW - 24, y + frameH - 22);
+    ctx.rotate(-0.03);
+    ctx.font = '700 33px "Courier New", monospace';
+    ctx.fillStyle = 'rgba(255, 92, 28, 0.92)';
+    ctx.textAlign = 'right';
+    ctx.fillText(social.dateText || '', 0, 0);
+    ctx.restore();
+  });
+}
+
+/* ---- 月曆回顧 Recap Grid ---- */
+
+function paintRecapGrid(
+  ctx: CanvasRenderingContext2D,
+  photos: PhotoItem[],
+  W: number,
+  H: number,
+  social: SocialSettings
+): void {
+  paintGridPaper(ctx, W, H, '#FBFAF6', 36, 'rgba(70, 64, 54, 0.05)');
+
+  const padX = 56;
+  ctx.textBaseline = 'alphabetic';
+
+  // Tag chip with the title
+  const tag = social.title || 'RECAP';
+  ctx.font = '700 25px system-ui, sans-serif';
+  const tagW = ctx.measureText(tag).width + 36;
+  ctx.fillStyle = '#F43F5E';
+  roundedRectPath(ctx, padX, 52, tagW, 44, 22);
+  ctx.fill();
+  ctx.fillStyle = '#FFFFFF';
+  ctx.textAlign = 'left';
+  ctx.fillText(tag, padX + 18, 83);
+
+  // Calendar month title
+  const month = social.dateText || '2026 · NOV';
+  const monthSize = fitFontSize(ctx, month, W - padX * 2, 74, (s) =>
+    `800 ${s}px system-ui, sans-serif`
+  );
+  ctx.font = `800 ${monthSize}px system-ui, sans-serif`;
+  ctx.fillStyle = '#1C1917';
+  ctx.fillText(month, padX, 178);
+
+  // Weekday header row
+  const days = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+  ctx.font = '600 20px system-ui, sans-serif';
+  ctx.fillStyle = '#A8A29E';
+  ctx.textAlign = 'center';
+  days.forEach((d, i) => {
+    ctx.fillText(d, padX + ((W - padX * 2) * (i + 0.5)) / 7, 224);
+  });
+
+  ctx.fillStyle = 'rgba(28, 25, 23, 0.12)';
+  ctx.fillRect(padX, 244, W - padX * 2, 2);
+
+  const cols = photos.length <= 4 ? 2 : 3;
+  const rows = Math.ceil(photos.length / cols);
+  const gap = 18;
+  const areaY = 272;
+  const areaH = H - 272 - 52;
+  const cellW = (W - padX * 2 - gap * (cols - 1)) / cols;
+  const cellH = (areaH - gap * (rows - 1)) / rows;
+
+  photos.forEach((photo, i) => {
+    const x = padX + (i % cols) * (cellW + gap);
+    const y = areaY + Math.floor(i / cols) * (cellH + gap);
+    ctx.save();
+    ctx.shadowColor = 'rgba(60, 50, 40, 0.10)';
+    ctx.shadowBlur = 16;
+    ctx.shadowOffsetY = 5;
+    roundedRectPath(ctx, x, y, cellW, cellH, 22);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fill();
+    ctx.restore();
+    drawPhotoInRect(ctx, photo, x, y, cellW, cellH, 22, 'cover');
+  });
 }
 
 export async function canvasToBlob(
