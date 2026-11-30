@@ -38,7 +38,7 @@ function formatBytes(bytes: number): string {
 }
 
 const STATUS_LABEL: Record<ConvertStatus, string> = {
-  pending: '等待中',
+  pending: '待轉換',
   converting: '轉換中…',
   done: '完成',
   error: '失敗',
@@ -69,6 +69,7 @@ export function ConvertWorkspace({
   );
   const [isRunning, setIsRunning] = useState(false);
   const [needsReconvert, setNeedsReconvert] = useState(false);
+  const [everRan, setEverRan] = useState(false);
 
   const itemsRef = useRef(items);
   useEffect(() => {
@@ -101,6 +102,7 @@ export function ConvertWorkspace({
     const runId = ++runIdRef.current;
     setIsRunning(true);
     setNeedsReconvert(false);
+    setEverRan(true);
 
     const queue = itemsRef.current;
     queue.forEach((i) => {
@@ -138,17 +140,28 @@ export function ConvertWorkspace({
     if (runIdRef.current === runId) setIsRunning(false);
   }, [updateItem]);
 
-  // Auto-convert on entry
-  useEffect(() => {
-    void runConversion();
-  }, [runConversion]);
-
+  // No auto-conversion on entry: the user picks format / quality / size
+  // first, then presses the convert button. Changing any setting after a
+  // run invalidates the old results (revoking their URLs and resetting the
+  // items to pending) so a stale file — e.g. a .jpg produced before PNG was
+  // selected — can never be displayed or downloaded under the new settings.
   const markSettingsChanged = useCallback(() => {
-    if (
-      itemsRef.current.some((i) => i.status === 'done' || i.status === 'error')
-    ) {
-      setNeedsReconvert(true);
-    }
+    const current = itemsRef.current;
+    const hasResults = current.some(
+      (i) => i.status === 'done' || i.status === 'error'
+    );
+    if (!hasResults) return;
+    current.forEach((i) => {
+      if (i.resultUrl) URL.revokeObjectURL(i.resultUrl);
+    });
+    setItems(
+      current.map((i) => ({
+        id: i.id,
+        file: i.file,
+        status: 'pending' as ConvertStatus,
+      }))
+    );
+    setNeedsReconvert(true);
   }, []);
 
   const doneItems = items.filter(
@@ -158,6 +171,7 @@ export function ConvertWorkspace({
   const processedCount = items.filter(
     (i) => i.status === 'done' || i.status === 'error'
   ).length;
+  const hasErrors = items.some((i) => i.status === 'error');
   const canSendToEditor = doneItems.length > 0 && !isRunning;
 
   const downloadOne = (item: ConvertItem) => {
@@ -304,7 +318,9 @@ export function ConvertWorkspace({
             <div>
               <div className="flex items-center justify-between text-xs text-slate-500 mb-1.5">
                 <span>
-                  進度：已完成 {doneItems.length} / {items.length} 張
+                  {everRan
+                    ? `進度：已完成 ${doneItems.length} / ${items.length} 張`
+                    : `進度：待轉換 ${items.length} 張，先選好格式再按開始轉換`}
                 </span>
                 <span>
                   {items.length > 0
@@ -327,15 +343,25 @@ export function ConvertWorkspace({
               </div>
             </div>
 
-            {needsReconvert && !isRunning && (
-              <button
-                type="button"
-                onClick={() => void runConversion()}
-                className="w-full h-10 rounded-full inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-rose-600 bg-rose-50 border border-rose-200 hover:bg-rose-100/80 active:scale-[0.98] transition"
-              >
-                <IconRefresh className="w-3.5 h-3.5 shrink-0" />
-                設定已變更，依新設定重新轉換
-              </button>
+            {isRunning ? (
+              <div className="w-full h-11 rounded-full inline-flex items-center justify-center text-sm font-semibold text-white bg-gradient-to-r from-orange-400 via-rose-500 to-fuchsia-500 opacity-60">
+                轉換中…
+              </div>
+            ) : (
+              (!everRan || needsReconvert || hasErrors) && (
+                <button
+                  type="button"
+                  onClick={() => void runConversion()}
+                  className="w-full h-11 rounded-full inline-flex items-center justify-center gap-1.5 text-sm font-semibold bg-gradient-to-r from-orange-400 via-rose-500 to-fuchsia-500 text-white shadow-md shadow-rose-500/25 hover:brightness-105 active:scale-[0.98] transition"
+                >
+                  {needsReconvert && <IconRefresh className="w-4 h-4 shrink-0" />}
+                  {needsReconvert
+                    ? '設定已變更，依新設定重新轉換'
+                    : hasErrors
+                      ? '重新轉換'
+                      : '開始轉換'}
+                </button>
+              )
             )}
           </section>
 
