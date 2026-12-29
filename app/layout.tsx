@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { VersionFooter } from "../components/VersionFooter";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -22,7 +23,10 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="zh-Hant" className="h-full antialiased">
-      <body className="min-h-full bg-white text-neutral-900">{children}</body>
+      <body className="min-h-full bg-white text-neutral-900">
+        {children}
+        <VersionFooter />
+      </body>
     </html>
   );
 }
